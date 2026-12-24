@@ -15,6 +15,7 @@ import {
 import { SAMPLE_LEGAL_PROMPTS } from '../data/sampleLegalPrompts';
 import { ReferenceFileInfo, SamplePrompt, DocumentTypeValue } from '../types';
 import { uploadReferenceFileToFirebase } from '../services/firebaseStorageHelper';
+import { useAppTheme } from '../context/ThemeContext';
 
 interface PromptDraftingBoxProps {
   command: string;
@@ -43,6 +44,7 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
   isLoading,
   progressStep,
 }) => {
+  const { theme, isLight } = useAppTheme();
   // Dragging states
   const [isDraggingEmpirical, setIsDraggingEmpirical] = useState(false);
 
@@ -129,15 +131,33 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
   };
 
   return (
-    <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 shadow-xl shadow-slate-950/40">
+    <div
+      className={`rounded-2xl border p-5 shadow-xl transition-colors duration-200 ${
+        isLight
+          ? 'bg-white border-slate-300 shadow-slate-200/80 text-slate-800'
+          : theme === 'amber-crimson'
+          ? 'bg-[#151A27] border-[#3B2836] shadow-black/60 text-rose-100'
+          : 'bg-slate-900/90 border-slate-800 shadow-slate-950/40 text-slate-100'
+      }`}
+    >
       {/* Template Quick Picks */}
       <div className="mb-4">
         <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <label
+            className={`text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 ${
+              isLight ? 'text-slate-700' : theme === 'amber-crimson' ? 'text-rose-200' : 'text-slate-300'
+            }`}
+          >
+            <Sparkles
+              className={`w-3.5 h-3.5 ${
+                isLight ? 'text-emerald-600' : theme === 'amber-crimson' ? 'text-rose-400' : 'text-amber-400'
+              }`}
+            />
             Pilih Template Regulasi Kesehatan Daerah (Siap Pakai):
           </label>
-          <span className="text-[11px] text-slate-400">Harmonisasi UU 17/2023 & PP 28/2024</span>
+          <span className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+            Harmonisasi UU 17/2023 & PP 28/2024
+          </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {SAMPLE_LEGAL_PROMPTS.map((t) => (
@@ -146,17 +166,35 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
               onClick={() => handleSelectTemplate(t)}
               className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
                 activeTemplateId === t.id
-                  ? 'bg-amber-950/40 border-amber-500/50 text-amber-200 ring-1 ring-amber-500/30'
+                  ? isLight
+                    ? 'bg-emerald-50 border-emerald-500 text-emerald-950 ring-1 ring-emerald-400 shadow-xs'
+                    : theme === 'amber-crimson'
+                    ? 'bg-rose-950/40 border-rose-500/50 text-rose-200 ring-1 ring-rose-500/30'
+                    : 'bg-amber-950/40 border-amber-500/50 text-amber-200 ring-1 ring-amber-500/30'
+                  : isLight
+                  ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 hover:border-slate-300 text-slate-700'
+                  : theme === 'amber-crimson'
+                  ? 'bg-[#0D121F]/80 border-[#3B2836] text-slate-300 hover:bg-[#1A2234]'
                   : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:bg-slate-800 hover:border-slate-600'
               }`}
             >
               <div className="flex items-center justify-between gap-1 mb-1">
                 <span className="font-bold truncate">{t.title}</span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-900 border border-slate-700 text-amber-300">
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
+                    isLight
+                      ? 'bg-slate-100 border-slate-300 text-slate-800'
+                      : theme === 'amber-crimson'
+                      ? 'bg-rose-950 border-rose-800 text-rose-300'
+                      : 'bg-slate-900 border-slate-700 text-amber-300'
+                  }`}
+                >
                   {t.regulationType}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 line-clamp-1">{t.jurisdiction}</p>
+              <p className={`text-[11px] line-clamp-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                {t.jurisdiction}
+              </p>
             </button>
           ))}
         </div>
@@ -170,12 +208,22 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="document-type-selector"
-                className="text-xs font-semibold text-slate-200 flex items-center gap-1.5"
+                className={`text-xs font-semibold flex items-center gap-1.5 ${
+                  isLight ? 'text-slate-800' : theme === 'amber-crimson' ? 'text-rose-100' : 'text-slate-200'
+                }`}
               >
-                <Scale className="w-3.5 h-3.5 text-amber-400" />
+                <Scale
+                  className={`w-3.5 h-3.5 ${
+                    isLight ? 'text-emerald-600' : theme === 'amber-crimson' ? 'text-rose-400' : 'text-amber-400'
+                  }`}
+                />
                 <span>Jenis Instrumen Hukum:</span>
               </label>
-              <span className="text-[10px] text-amber-300/80 font-mono font-medium hidden sm:inline">
+              <span
+                className={`text-[10px] font-mono font-medium hidden sm:inline ${
+                  isLight ? 'text-emerald-700' : theme === 'amber-crimson' ? 'text-rose-300' : 'text-amber-300/80'
+                }`}
+              >
                 Standar JDIH
               </span>
             </div>
@@ -185,29 +233,57 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
                 id="document-type-selector"
                 value={documentType}
                 onChange={(e) => setDocumentType(e.target.value as DocumentTypeValue)}
-                className="w-full bg-[#0F172A] border border-slate-700/80 hover:border-amber-500/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none rounded-xl px-3.5 py-3 text-sm font-bold text-slate-100 shadow-lg shadow-slate-950/70 transition-all cursor-pointer appearance-none pr-10"
+                className={`w-full rounded-xl px-3.5 py-3 text-sm font-bold shadow-md transition-colors duration-200 cursor-pointer appearance-none pr-10 border ${
+                  isLight
+                    ? 'bg-white border-slate-300 text-slate-900 hover:border-emerald-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
+                    : theme === 'amber-crimson'
+                    ? 'bg-[#0D121F] border-[#3B2836] text-rose-100 hover:border-rose-500/60 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/30'
+                    : 'bg-[#0F172A] border-slate-700/80 text-slate-100 hover:border-amber-500/60 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30'
+                }`}
               >
-                <option value="Perbup" className="bg-[#0F172A] text-slate-100 py-2">
+                <option value="Perbup" className={isLight ? 'bg-white text-slate-900 py-2' : 'bg-[#0F172A] text-slate-100 py-2'}>
                   Peraturan Bupati (Perbup)
                 </option>
-                <option value="Perda" className="bg-[#0F172A] text-slate-100 py-2">
+                <option value="Perda" className={isLight ? 'bg-white text-slate-900 py-2' : 'bg-[#0F172A] text-slate-100 py-2'}>
                   Peraturan Daerah (Perda)
                 </option>
-                <option value="SK Bupati" className="bg-[#0F172A] text-slate-100 py-2">
+                <option value="SK Bupati" className={isLight ? 'bg-white text-slate-900 py-2' : 'bg-[#0F172A] text-slate-100 py-2'}>
                   Surat Keputusan Bupati (SK Bupati)
                 </option>
               </select>
-              <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-amber-400">
+              <div
+                className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 ${
+                  isLight ? 'text-emerald-700' : theme === 'amber-crimson' ? 'text-rose-400' : 'text-amber-400'
+                }`}
+              >
                 <ChevronDown className="w-4 h-4" />
               </div>
             </div>
           </div>
 
           {/* Contextual Legal Hierarchy & Scope Note */}
-          <div className="mt-2.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] leading-relaxed shadow-sm">
+          <div
+            className={`mt-2.5 p-3 rounded-xl border text-[11px] leading-relaxed shadow-xs transition-colors duration-200 ${
+              isLight
+                ? 'bg-slate-50 border-slate-200 text-slate-700'
+                : theme === 'amber-crimson'
+                ? 'bg-[#0D121F] border-[#3B2836] text-rose-200'
+                : 'bg-slate-950/80 border-slate-800 text-slate-300'
+            }`}
+          >
             <div className="flex items-center justify-between gap-1 mb-1">
-              <span className="text-slate-400 font-medium">Tingkat Yuridis:</span>
-              <span className="font-bold text-amber-300 font-mono text-[10px] px-2 py-0.5 rounded-full bg-amber-950/70 border border-amber-500/40">
+              <span className={isLight ? 'text-slate-500 font-medium' : 'text-slate-400 font-medium'}>
+                Tingkat Yuridis:
+              </span>
+              <span
+                className={`font-bold font-mono text-[10px] px-2 py-0.5 rounded-full border ${
+                  isLight
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : theme === 'amber-crimson'
+                    ? 'bg-rose-950/70 text-rose-300 border-rose-500/40'
+                    : 'bg-amber-950/70 text-amber-300 border-amber-500/40'
+                }`}
+              >
                 {documentType === 'Perbup'
                   ? 'Regulasi Eksekutif'
                   : documentType === 'Perda'
@@ -215,7 +291,7 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
                   : 'Penetapan Tata Usaha (KTUN)'}
               </span>
             </div>
-            <p className="text-slate-300 text-[11px]">
+            <p className={isLight ? 'text-slate-600 text-[11px]' : 'text-slate-300 text-[11px]'}>
               {documentType === 'Perbup'
                 ? 'Peraturan pelaksanaan eksekutif Kepala Daerah berlandaskan atribusi / delegasi UU & Perda (Pasal 8 ayat (1) UU No. 12/2011).'
                 : documentType === 'Perda'
@@ -230,12 +306,18 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
           <div className="flex items-center justify-between mb-1.5">
             <label
               htmlFor="legal-command-input"
-              className="text-xs font-semibold text-slate-200 flex items-center gap-1.5"
+              className={`text-xs font-semibold flex items-center gap-1.5 ${
+                isLight ? 'text-slate-800' : theme === 'amber-crimson' ? 'text-rose-100' : 'text-slate-200'
+              }`}
             >
-              <FileText className="w-3.5 h-3.5 text-cyan-400" />
+              <FileText
+                className={`w-3.5 h-3.5 ${
+                  isLight ? 'text-emerald-600' : theme === 'amber-crimson' ? 'text-rose-400' : 'text-cyan-400'
+                }`}
+              />
               <span>Instruksi / Perintah Perancangan Regulasi:</span>
             </label>
-            <span className="text-[11px] text-slate-400">
+            <span className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
               Ketik subjek hukum, objek kebijakan, &amp; yurisdiksi daerah
             </span>
           </div>
@@ -245,7 +327,13 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
             onChange={(e) => setCommand(e.target.value)}
             placeholder="Contoh: Buatlah konsep rancangan peraturan Bupati tentang Pemeriksaan Kesehatan Gratis di Kabupaten Badung, mencakup skrining terpadu PTM dan integrasi faskes primer..."
             rows={5}
-            className="w-full flex-1 bg-slate-950 border border-slate-700 hover:border-amber-500/50 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none rounded-xl p-3.5 text-sm text-slate-100 placeholder-slate-500 transition-colors resize-y leading-relaxed font-sans shadow-lg shadow-slate-950/70"
+            className={`w-full flex-1 rounded-xl p-3.5 text-sm transition-colors duration-200 resize-y leading-relaxed font-sans shadow-md border ${
+              isLight
+                ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 hover:border-emerald-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
+                : theme === 'amber-crimson'
+                ? 'bg-[#0D121F] border-[#3B2836] text-rose-100 placeholder-rose-300/40 hover:border-rose-500/50 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/30'
+                : 'bg-slate-950 border-slate-700 text-slate-100 placeholder-slate-500 hover:border-amber-500/50 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30'
+            }`}
           />
         </div>
       </div>
@@ -362,23 +450,55 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
       </div>
 
       {/* Action Button & Drafting Progress Indicator */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
-        <div className="text-xs text-slate-400 flex items-center gap-2">
+      <div
+        className={`flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t transition-colors duration-200 ${
+          isLight ? 'border-slate-200' : theme === 'amber-crimson' ? 'border-[#3B2836]' : 'border-slate-800/80'
+        }`}
+      >
+        <div className={`text-xs flex items-center gap-2 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
           {isLoading ? (
-            <div className="flex items-center gap-2 text-cyan-300 font-medium animate-pulse">
-              <FolderSync className="w-4 h-4 animate-spin text-cyan-400" />
+            <div
+              className={`flex items-center gap-2 font-medium animate-pulse ${
+                isLight ? 'text-emerald-700' : theme === 'amber-crimson' ? 'text-rose-300' : 'text-cyan-300'
+              }`}
+            >
+              <FolderSync className="w-4 h-4 animate-spin" />
               <span>{progressStep || 'Memproses Perancangan Hukum...'}</span>
             </div>
           ) : (
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+            <span className="flex items-center gap-1.5">
+              <AlertCircle
+                className={`w-3.5 h-3.5 ${
+                  isLight ? 'text-emerald-600' : theme === 'amber-crimson' ? 'text-rose-400' : 'text-amber-400'
+                }`}
+              />
               <span>
                 Dual-Track Input:{' '}
-                <strong className={statutoryFileUrl ? 'text-amber-300' : 'text-slate-300'}>
+                <strong
+                  className={
+                    statutoryFileUrl
+                      ? isLight
+                        ? 'text-emerald-700'
+                        : theme === 'amber-crimson'
+                        ? 'text-rose-300'
+                        : 'text-amber-300'
+                      : isLight
+                      ? 'text-slate-700'
+                      : 'text-slate-300'
+                  }
+                >
                   {statutoryFileUrl ? 'Standar Yuridis Dinamis' : 'Baseline UU 17/2023'}
                 </strong>{' '}
                 +{' '}
-                <strong className={referenceFile ? 'text-emerald-300' : 'text-slate-300'}>
+                <strong
+                  className={
+                    referenceFile
+                      ? 'text-emerald-600 dark:text-emerald-300'
+                      : isLight
+                      ? 'text-slate-700'
+                      : 'text-slate-300'
+                  }
+                >
                   {referenceFile ? 'Data Empiris Lokal' : 'Praktik Baku'}
                 </strong>
               </span>
@@ -389,10 +509,16 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
         <button
           onClick={onGenerateDraft}
           disabled={isLoading || !command.trim()}
-          className={`w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg ${
+          className={`w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer shadow-lg ${
             isLoading || !command.trim()
-              ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
-              : 'bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-500 hover:to-amber-700 text-white shadow-amber-950/60 border border-amber-500/40 hover:scale-[1.02] active:scale-[0.98]'
+              ? isLight
+                ? 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
+                : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+              : theme === 'amber-crimson'
+              ? 'bg-rose-700 hover:bg-rose-600 text-white shadow-rose-950/60 border border-rose-500/40 hover:scale-[1.02] active:scale-[0.98]'
+              : isLight
+              ? 'bg-emerald-700 hover:bg-emerald-600 text-white shadow-emerald-700/25 border border-emerald-600 hover:scale-[1.02] active:scale-[0.98]'
+              : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-950/60 border border-emerald-400/40 hover:scale-[1.02] active:scale-[0.98]'
           }`}
         >
           {isLoading ? (
@@ -402,7 +528,7 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
             </>
           ) : (
             <>
-              <Sparkles className="w-4 h-4 text-amber-200" />
+              <Sparkles className="w-4 h-4 text-emerald-200" />
               <span>Formulasikan Regulasi (3-in-1 Bundle)</span>
             </>
           )}

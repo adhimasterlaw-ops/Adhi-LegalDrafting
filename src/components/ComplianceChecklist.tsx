@@ -14,6 +14,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { ParsedLegalBundle } from '../types';
+import { useAppTheme } from '../context/ThemeContext';
 
 export interface JdihChecklistItem {
   id: string;
@@ -37,6 +38,7 @@ export const ComplianceChecklist: React.FC<ComplianceChecklistProps> = ({
   bundle,
   onSelectSearchClause,
 }) => {
+  const { theme, isLight } = useAppTheme();
   const [filter, setFilter] = useState<'all' | 'missing' | 'compliant'>('all');
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
@@ -334,15 +336,33 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
   return (
     <div
       id="jdih-compliance-checklist"
-      className="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden transition-all"
+      className={`rounded-2xl border shadow-xl overflow-hidden transition-colors duration-200 ${
+        isLight
+          ? 'bg-white border-slate-300 text-slate-900 shadow-slate-200/70'
+          : theme === 'amber-crimson'
+          ? 'bg-[#151A27] border-[#3B2836] text-slate-100'
+          : 'bg-slate-900/90 border-slate-800 text-slate-100'
+      }`}
     >
       {/* Header Inspector Bar */}
-      <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-slate-800/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div
+        className={`p-4 sm:p-5 border-b flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors duration-200 ${
+          isLight
+            ? 'bg-slate-50 border-slate-200'
+            : theme === 'amber-crimson'
+            ? 'bg-[#0D121F] border-[#3B2836]'
+            : 'bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-slate-800/90'
+        }`}
+      >
         <div className="flex items-start sm:items-center gap-3">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
               missingCount > 0
-                ? 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                ? isLight
+                  ? 'bg-amber-50 border-amber-300 text-amber-700'
+                  : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                : isLight
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
                 : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
             }`}
           >
@@ -350,25 +370,43 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide flex items-center gap-2">
+              <h3 className={`text-sm font-bold uppercase tracking-wide flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
                 <span>Checklist Kepatuhan JDIH RI</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 normal-case font-normal">
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full border normal-case font-normal ${
+                    isLight
+                      ? 'bg-white text-slate-700 border-slate-300'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
                   UU 12/2011 jo UU 13/2022
                 </span>
               </h3>
               {missingCount > 0 ? (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-950/80 text-red-300 border border-red-500/40 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3 text-red-400" />
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 ${
+                    isLight
+                      ? 'bg-red-50 text-red-700 border-red-300'
+                      : 'bg-red-950/80 text-red-300 border-red-500/40'
+                  }`}
+                >
+                  <AlertTriangle className={`w-3 h-3 ${isLight ? 'text-red-600' : 'text-red-400'}`} />
                   {missingCount} Bagian Wajib Belum Lengkap
                 </span>
               ) : (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 ${
+                    isLight
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                      : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
+                  }`}
+                >
+                  <CheckCircle2 className={`w-3 h-3 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`} />
                   100% Sesuai Standar JDIH
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-1 leading-snug">
+            <p className={`text-xs mt-1 leading-snug ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
               Audit otomatis struktur yuridis norma regulasi terhadap persyaratan baku tata naskah hukum negara.
             </p>
           </div>
@@ -377,15 +415,27 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
         {/* Score & Panel Toggle */}
         <div className="flex items-center gap-4 self-end md:self-auto">
           {/* Circular/Bar Progress Meter */}
-          <div className="flex items-center gap-3 bg-slate-950/80 px-3.5 py-2 rounded-xl border border-slate-800 shrink-0">
+          <div
+            className={`flex items-center gap-3 px-3.5 py-2 rounded-xl border shrink-0 ${
+              isLight
+                ? 'bg-white border-slate-300'
+                : theme === 'amber-crimson'
+                ? 'bg-[#0B0F19] border-[#3B2836]'
+                : 'bg-slate-950/80 border-slate-800'
+            }`}
+          >
             <div className="text-right">
-              <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Skor Kepatuhan</div>
-              <div className="text-base font-extrabold font-mono text-amber-300">
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                Skor Kepatuhan
+              </div>
+              <div className={`text-base font-extrabold font-mono ${isLight ? 'text-emerald-700' : 'text-amber-300'}`}>
                 {compliancePercentage}%
-                <span className="text-xs text-slate-400 font-normal"> ({compliantCount}/{totalCount})</span>
+                <span className={`text-xs font-normal ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  {' '}({compliantCount}/{totalCount})
+                </span>
               </div>
             </div>
-            <div className="w-12 h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div className={`w-12 h-2 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-slate-800'}`}>
               <div
                 className={`h-full transition-all duration-500 ${
                   compliancePercentage >= 90
@@ -403,7 +453,11 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
             id="toggle-compliance-panel-btn"
             type="button"
             onClick={() => setIsPanelExpanded(!isPanelExpanded)}
-            className="p-2 text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-xl border border-slate-700 transition-colors flex items-center gap-1 text-xs cursor-pointer"
+            className={`p-2 rounded-xl border transition-colors flex items-center gap-1 text-xs cursor-pointer ${
+              isLight
+                ? 'text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-100 border-slate-300'
+                : 'text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border-slate-700'
+            }`}
             title={isPanelExpanded ? 'Sembunyikan detail checklist' : 'Tampilkan detail checklist'}
           >
             <span className="hidden sm:inline font-medium">
@@ -416,27 +470,41 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
 
       {/* Critical Missing Alerts Notice (Highlighting 'Ketentuan Sanksi' or 'Transisi') */}
       {missingItems.length > 0 && (
-        <div className="p-4 bg-red-950/25 border-b border-red-500/25">
+        <div
+          className={`p-4 border-b ${
+            isLight ? 'bg-red-50 border-red-200' : 'bg-red-950/25 border-red-500/25'
+          }`}
+        >
           <div className="flex items-start gap-3">
-            <div className="w-7 h-7 rounded-lg bg-red-900/60 border border-red-500/40 flex items-center justify-center shrink-0 mt-0.5">
-              <AlertTriangle className="w-4 h-4 text-red-300" />
+            <div
+              className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                isLight
+                  ? 'bg-red-100 border-red-300 text-red-700'
+                  : 'bg-red-900/60 border-red-500/40 text-red-300'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4" />
             </div>
             <div className="flex-1 text-xs">
-              <div className="font-bold text-red-200">
+              <div className={`font-bold ${isLight ? 'text-red-900' : 'text-red-200'}`}>
                 Peringatan JDIH: Terdapat {missingItems.length} bagian wajib yang belum terdeteksi dalam rancangan:
               </div>
               <div className="flex flex-wrap gap-2 mt-2">
                 {missingItems.map((item) => (
                   <span
                     key={item.id}
-                    className="px-2.5 py-1 rounded-md bg-red-950/80 border border-red-500/40 text-red-300 font-semibold flex items-center gap-1.5"
+                    className={`px-2.5 py-1 rounded-md border font-semibold flex items-center gap-1.5 ${
+                      isLight
+                        ? 'bg-white border-red-300 text-red-700'
+                        : 'bg-red-950/80 border-red-500/40 text-red-300'
+                    }`}
                   >
-                    <XCircle className="w-3 h-3 text-red-400" />
+                    <XCircle className={`w-3 h-3 ${isLight ? 'text-red-600' : 'text-red-400'}`} />
                     <span>{item.name}</span>
                   </span>
                 ))}
               </div>
-              <p className="text-slate-300 mt-2 text-[11px] leading-relaxed">
+              <p className={`mt-2 text-[11px] leading-relaxed ${isLight ? 'text-red-800' : 'text-slate-300'}`}>
                 Penyusunan Peraturan Kepala Daerah/Perda tanpa <strong>Ketentuan Sanksi Administratif</strong> atau <strong>Ketentuan Transisi</strong> dapat menimbulkan kekosongan hukum, sengketa penegakan, atau penolakan pada tahap fasilitasi Biro Hukum Provinsi.
               </p>
             </div>
@@ -449,13 +517,25 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
         <div className="p-4 sm:p-5 space-y-4">
           {/* Filter Tabs */}
           <div className="flex items-center justify-between gap-2 flex-wrap pb-1">
-            <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <div
+              className={`flex items-center gap-1.5 p-1 rounded-xl border ${
+                isLight
+                  ? 'bg-slate-100 border-slate-300'
+                  : theme === 'amber-crimson'
+                  ? 'bg-[#0B0F19] border-[#3B2836]'
+                  : 'bg-slate-950 border-slate-800'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => setFilter('all')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   filter === 'all'
-                    ? 'bg-slate-800 text-slate-100 shadow-sm'
+                    ? isLight
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'bg-slate-800 text-slate-100 shadow-sm'
+                    : isLight
+                    ? 'text-slate-600 hover:text-slate-900'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -466,7 +546,11 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                 onClick={() => setFilter('missing')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                   filter === 'missing'
-                    ? 'bg-red-950 text-red-200 border border-red-500/40 shadow-sm'
+                    ? isLight
+                      ? 'bg-red-100 text-red-800 border border-red-300 shadow-xs'
+                      : 'bg-red-950 text-red-200 border border-red-500/40 shadow-sm'
+                    : isLight
+                    ? 'text-red-600 hover:text-red-800'
                     : 'text-red-400 hover:text-red-200'
                 }`}
               >
@@ -478,7 +562,11 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                 onClick={() => setFilter('compliant')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                   filter === 'compliant'
-                    ? 'bg-emerald-950 text-emerald-200 border border-emerald-500/40 shadow-sm'
+                    ? isLight
+                      ? 'bg-emerald-700 text-white border border-emerald-600 shadow-xs'
+                      : 'bg-emerald-950 text-emerald-200 border border-emerald-500/40 shadow-sm'
+                    : isLight
+                    ? 'text-emerald-700 hover:text-emerald-900'
                     : 'text-emerald-400 hover:text-emerald-200'
                 }`}
               >
@@ -487,7 +575,7 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
               </button>
             </div>
 
-            <div className="text-[11px] text-slate-400 italic">
+            <div className={`text-[11px] italic ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
               Klik butir untuk melihat dasar hukum &amp; salin draf klausul standar.
             </div>
           </div>
@@ -504,7 +592,13 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                   id={`compliance-item-${item.id}`}
                   className={`rounded-xl border p-3.5 transition-all text-xs ${
                     isMissing
-                      ? 'bg-red-950/15 border-red-500/40 hover:border-red-400/60 shadow-sm shadow-red-950/20'
+                      ? isLight
+                        ? 'bg-red-50/70 border-red-300 hover:border-red-400 shadow-xs'
+                        : 'bg-red-950/15 border-red-500/40 hover:border-red-400/60 shadow-sm shadow-red-950/20'
+                      : isLight
+                      ? 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                      : theme === 'amber-crimson'
+                      ? 'bg-[#0D121F] border-[#3B2836] hover:border-rose-500/30'
                       : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
                   }`}
                 >
@@ -512,11 +606,23 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                     <div className="flex items-start gap-2.5">
                       <div className="mt-0.5 shrink-0">
                         {isMissing ? (
-                          <div className="w-6 h-6 rounded-full bg-red-950 border border-red-500/50 flex items-center justify-center text-red-400">
+                          <div
+                            className={`w-6 h-6 rounded-full border flex items-center justify-center ${
+                              isLight
+                                ? 'bg-red-100 border-red-300 text-red-600'
+                                : 'bg-red-950 border-red-500/50 text-red-400'
+                            }`}
+                          >
                             <XCircle className="w-3.5 h-3.5" />
                           </div>
                         ) : (
-                          <div className="w-6 h-6 rounded-full bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400">
+                          <div
+                            className={`w-6 h-6 rounded-full border flex items-center justify-center ${
+                              isLight
+                                ? 'bg-emerald-100 border-emerald-300 text-emerald-700'
+                                : 'bg-emerald-950 border-emerald-500/50 text-emerald-400'
+                            }`}
+                          >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           </div>
                         )}
@@ -524,20 +630,34 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
 
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-bold text-slate-200 text-xs">{item.name}</h4>
+                          <h4 className={`font-bold text-xs ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+                            {item.name}
+                          </h4>
                           {isMissing && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-red-950 text-red-300 border border-red-500/40">
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${
+                                isLight
+                                  ? 'bg-red-100 text-red-700 border-red-300'
+                                  : 'bg-red-950 text-red-300 border-red-500/40'
+                              }`}
+                            >
                               HILANG / BELUM LENGKAP
                             </span>
                           )}
                           {!isMissing && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-500/30">
+                            <span
+                              className={`text-[10px] font-medium px-1.5 py-0.2 rounded border ${
+                                isLight
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : 'bg-emerald-950/60 text-emerald-300 border-emerald-500/30'
+                              }`}
+                            >
                               Terpenuhi
                             </span>
                           )}
                         </div>
 
-                        <p className="text-[11px] text-slate-400 mt-1 leading-snug">
+                        <p className={`text-[11px] mt-1 leading-snug ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                           {item.description}
                         </p>
 
@@ -550,7 +670,11 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                     <button
                       type="button"
                       onClick={() => toggleItem(item.id)}
-                      className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer shrink-0 mt-0.5"
+                      className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 mt-0.5 ${
+                        isLight
+                          ? 'hover:bg-slate-200 text-slate-500 hover:text-slate-800'
+                          : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
                       title={isExpanded ? 'Tutup rincian' : 'Buka rincian & contoh klausul'}
                     >
                       {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -561,7 +685,11 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                   <div
                     className={`mt-2.5 pt-2.5 border-t text-[11px] leading-relaxed ${
                       isMissing
-                        ? 'border-red-500/20 text-red-200/90 font-medium'
+                        ? isLight
+                          ? 'border-red-200 text-red-900 font-medium'
+                          : 'border-red-500/20 text-red-200/90 font-medium'
+                        : isLight
+                        ? 'border-slate-200 text-slate-700'
                         : 'border-slate-800/80 text-slate-300'
                     }`}
                   >
@@ -570,21 +698,35 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
 
                   {/* Expanded Section with Standard Clause Template to Copy */}
                   {isExpanded && item.suggestedClause && (
-                    <div className="mt-3 p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                    <div
+                      className={`mt-3 p-3 rounded-lg border space-y-2 ${
+                        isLight
+                          ? 'bg-white border-slate-300'
+                          : 'bg-slate-950 border-slate-800'
+                      }`}
+                    >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1">
-                          <Scale className="w-3 h-3 text-amber-400" />
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
+                            isLight ? 'text-emerald-800' : 'text-amber-300'
+                          }`}
+                        >
+                          <Scale className={`w-3 h-3 ${isLight ? 'text-emerald-700' : 'text-amber-400'}`} />
                           Rekomendasi Klausul Baku JDIH
                         </span>
                         <button
                           type="button"
                           onClick={() => handleCopyClause(item.id, item.suggestedClause)}
-                          className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] flex items-center gap-1 transition-colors cursor-pointer"
+                          className={`px-2 py-0.5 rounded text-[10px] flex items-center gap-1 transition-colors cursor-pointer ${
+                            isLight
+                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                              : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                          }`}
                         >
                           {copiedItemId === item.id ? (
                             <>
-                              <Check className="w-3 h-3 text-emerald-400" />
-                              <span className="text-emerald-300">Tersalin!</span>
+                              <Check className="w-3 h-3 text-emerald-500" />
+                              <span className={isLight ? 'text-emerald-700' : 'text-emerald-300'}>Tersalin!</span>
                             </>
                           ) : (
                             <>
@@ -595,7 +737,13 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                         </button>
                       </div>
 
-                      <pre className="text-[10px] font-mono text-slate-300 bg-slate-900/90 p-2.5 rounded border border-slate-800/80 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">
+                      <pre
+                        className={`text-[10px] font-mono p-2.5 rounded border overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto ${
+                          isLight
+                            ? 'text-slate-800 bg-slate-50 border-slate-200'
+                            : 'text-slate-300 bg-slate-900/90 border-slate-800/80'
+                        }`}
+                      >
                         {item.suggestedClause}
                       </pre>
 
@@ -604,7 +752,9 @@ Agar setiap orang mengetahuinya, memerintahkan pengundangan Peraturan ini dengan
                           <button
                             type="button"
                             onClick={() => onSelectSearchClause(item.name)}
-                            className="text-[10px] text-cyan-400 hover:text-cyan-300 hover:underline flex items-center gap-1 cursor-pointer"
+                            className={`text-[10px] hover:underline flex items-center gap-1 cursor-pointer ${
+                              isLight ? 'text-emerald-700 hover:text-emerald-900' : 'text-cyan-400 hover:text-cyan-300'
+                            }`}
                           >
                             <span>Cari bagian ini di dokumen</span>
                             <ExternalLink className="w-2.5 h-2.5" />

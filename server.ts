@@ -5,7 +5,7 @@
  * ============================================================================
  * Endpoint: POST /v1/generate-legal-draft
  * Engine AI: Google AI Studio SDK (@google/genai)
- * Model: gemini-3.8-flash
+ * Model: gemini-3.5-flash-lite (fallback: gemini-helium)
  * ============================================================================
  */
 
@@ -133,17 +133,23 @@ Skip all conversational introductions. Output only the pure structured Markdown 
 async function extractTextFromBuffer(buffer: Buffer, mimeType: string, fileName: string): Promise<string> {
   const cleanName = (fileName || '').toLowerCase();
 
-  // 1. Penanganan format PDF
+  // 1. Penanganan format PDF (mendukung pdf-parse v1 function dan v2 class API)
   if (mimeType.includes('pdf') || cleanName.endsWith('.pdf')) {
     try {
-      // Dynamic import pdf-parse untuk kompatibilitas ESM/Node runtime
-      const pdfParseModule = await import('pdf-parse');
-      const pdfParser = (pdfParseModule as any).default || pdfParseModule;
+      const pdfParseModule: any = await import('pdf-parse');
+      if (typeof pdfParseModule.PDFParse === 'function') {
+        const parser = new pdfParseModule.PDFParse({ data: buffer });
+        const result = await parser.getText();
+        if (typeof parser.destroy === 'function') {
+          await parser.destroy().catch(() => {});
+        }
+        return result?.text || '';
+      }
+      const pdfParser = pdfParseModule.default || pdfParseModule;
       const pdfData = await pdfParser(buffer);
-      return pdfData.text || '';
+      return pdfData?.text || '';
     } catch (err: any) {
       console.warn('[PDF-PARSE] Peringatan saat membaca PDF via pdf-parse:', err.message);
-      // Fallback parsing teks sederhana dari buffer jika modul pdf tertentu memiliki proteksi
       const rawString = buffer.toString('utf-8');
       const textMatches = rawString.match(/[A-Za-z0-9,.\- /:;()]{4,}/g);
       if (textMatches && textMatches.length > 0) {
@@ -153,7 +159,24 @@ async function extractTextFromBuffer(buffer: Buffer, mimeType: string, fileName:
     }
   }
 
-  // 2. Penanganan format CSV / Plain Text / JSON / Markdown
+  // 2. Penanganan format DOCX (Microsoft Word) menggunakan mammoth
+  if (
+    mimeType.includes('wordprocessingml') ||
+    mimeType.includes('msword') ||
+    cleanName.endsWith('.docx')
+  ) {
+    try {
+      const mammothModule: any = await import('mammoth');
+      const mammoth = mammothModule.default || mammothModule;
+      const result = await mammoth.extractRawText({ buffer });
+      return result?.value || '';
+    } catch (err: any) {
+      console.warn('[DOCX-PARSE] Peringatan saat membaca DOCX via mammoth:', err.message);
+      return `[Gagal mengekstrak isi DOCX "${fileName}": ${err.message}]`;
+    }
+  }
+
+  // 3. Penanganan format CSV / Plain Text / JSON / Markdown
   if (
     mimeType.includes('text') ||
     mimeType.includes('csv') ||
@@ -166,7 +189,7 @@ async function extractTextFromBuffer(buffer: Buffer, mimeType: string, fileName:
     return buffer.toString('utf-8');
   }
 
-  // 3. Fallback default untuk binary/data lain
+  // 4. Fallback default untuk binary/data lain
   return buffer.toString('utf-8');
 }
 
@@ -851,11 +874,10 @@ ${statutorySection}
 
     // ========================================================================
     // TAHAP 3: Pemanggilan Google AI Studio SDK (@google/genai)
-    // Model Utama: 'gemini-3.8-flash' dengan Multi-Model Fallback & Backoff
-    // Kandidat: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite']
+    // Model Utama: 'gemini-3.5-flash-lite' dengan Multi-Model Fallback ke 'gemini-helium'
     // ========================================================================
     let markdownDraft = '';
-    let usedModel = 'gemini-3.8-flash';
+    let usedModel = 'gemini-3.5-flash-lite';
 
     const isExplicitBenchmarkRequested =
       lowerCmd.includes('rigid') ||
@@ -879,8 +901,8 @@ ${statutorySection}
         usedModel = 'ADHI Legislative Engine (Standar Emas Perbup JDIH)';
       }
     } else {
-      // Daftar model resmi terverifikasi yang didukung
-      const candidateModels = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
+      // Daftar model resmi terverifikasi yang cepat dan aktif
+      const candidateModels = ['gemini-3.5-flash-lite', 'gemini-helium'];
 
       for (let i = 0; i < candidateModels.length; i++) {
       const modelCandidate = candidateModels[i];
@@ -967,13 +989,991 @@ ${statutorySection}
 });
 
 /**
+ * ============================================================================
+ * LEGISLATIVE DRAFT ANALYZER - SYSTEM PERSONA & ENDPOINTS
+ * ============================================================================
+ */
+const SYSTEM_INSTRUCTION_LEGAL_CRITIC = `
+Anda adalah **Legal Critics & Ahli Perancang Peraturan Perundang-undangan (Legal Drafter Senior)** Indonesia yang bertugas menyusun **Telaahan Yuridis & Audit Legal Drafting** resmi yang tajam, objektif, konstruktif, dan siap digunakan sebagai lampiran Telaahan Staf Biro Hukum / Kementerian Dalam Negeri.
+
+STANDAR BATU UJI WAJIB:
+1. **UU No. 12 Tahun 2011** tentang Pembentukan Peraturan Perundang-undangan beserta perubahannya (**UU No. 15 Tahun 2019** dan **UU No. 13 Tahun 2022**), khususnya Lampiran II tentang Teknik Penyusunan Peraturan Perundang-undangan.
+2. **Permendagri No. 80 Tahun 2015** jo. **Permendagri No. 120 Tahun 2018** tentang Pembentukan Produk Hukum Daerah.
+3. Undang-undang sektoral terbaru yang relevan dengan judul/materi muatan draf (termasuk pendekatan Omnibus Law seperti UU No. 17 Tahun 2023 tentang Kesehatan & PP No. 28 Tahun 2024, UU No. 6 Tahun 2023 tentang Cipta Kerja, UU No. 23 Tahun 2014 tentang Pemerintahan Daerah, dan sebagainya sesuai konteks draf).
+4. Seluruh dokumen pembanding/rujukan yang dilampirkan pengguna.
+
+PRINSIP AUDIT WAJIB:
+- Kutip rumusan asli dari draf secara akurat. Jangan mengarang pasal fiktif; jika klausul wajib tidak ada di draf, tulis tegas **[Tidak tercantum dalam draf]**.
+- Bedakan secara ketat karakter hukum **regeling** (Perda & Perkada: umum, abstrak, mengikat umum, BAB/Pasal/Ayat; sanksi pidana HANYA boleh di Perda) dengan **beschikking** (Keputusan Kepala Daerah / SK: konkret, individual, final, amar KESATU/KEDUA/dst.; dilarang memuat norma umum atau sanksi pidana).
+- Gunakan **tabel Markdown pipe table (\`|\`)** yang valid: satu baris per row, tanpa line break mentah di dalam sel (gunakan \`; \` atau \`<br>\` seperlunya jika sangat panjang, utamakan kalimat padat & tajam).
+- Untuk kolom **Tingkat Risiko** pada matriks pasal/diktum, HANYA gunakan salah satu label baku berikut agar badge warna otomatis ter-render sempurna: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
+- Jangan menambahkan basa-basi pembuka/penutup seperti "Tentu, berikut adalah...".
+`;
+
+type AnalyzerStageId =
+  | 'judul'
+  | 'menimbang'
+  | 'mengingat'
+  | 'memperhatikan'
+  | 'batang_tubuh'
+  | 'lampiran'
+  | 'ringkasan_eksekutif';
+
+const VALID_ANALYZER_STAGES: AnalyzerStageId[] = [
+  'judul',
+  'menimbang',
+  'mengingat',
+  'memperhatikan',
+  'batang_tubuh',
+  'lampiran',
+  'ringkasan_eksekutif',
+];
+
+/**
+ * Mengekstrak rujukan Lampiran pada batang tubuh serta sampel halaman Lampiran
+ * secara cerdas agar dokumen tebal tetap teranalisis cepat dan tajam.
+ */
+function extractLampiranContext(draftText: string): {
+  hasLampiranSection: boolean;
+  bodyReferences: string;
+  lampiranSample: string;
+} {
+  const text = draftText || '';
+
+  // Cari batas akhir batang tubuh (sebelum blok LAMPIRAN) agar rujukan pasal/diktum akurat
+  const closingIdx = text.search(/\n\s*(?:Ditetapkan di|Diundangkan di|LEMBARAN DAERAH|BERITA DAERAH)\b/i);
+  const searchAfterIdx = closingIdx >= 0 ? closingIdx : 0;
+
+  // Cari awal bagian LAMPIRAN (baris judul huruf kapital berdiri sendiri diawali kata LAMPIRAN)
+  const afterClosing = text.slice(searchAfterIdx);
+  const lampiranMatchAfter = afterClosing.match(/(?:^|\n)[ \t]*LAMPIRAN\b[^\n]*/);
+  let lampiranStartIdx = -1;
+
+  if (lampiranMatchAfter && lampiranMatchAfter.index !== undefined) {
+    lampiranStartIdx = searchAfterIdx + lampiranMatchAfter.index;
+  } else {
+    // Fallback hanya untuk huruf kapital penuh "LAMPIRAN" (bukan kutipan "Lampiran II UU...")
+    const fallbackMatches = Array.from(
+      text.matchAll(/(?:^|\n)[ \t]*LAMPIRAN(?:\s+(?:[IVXLCDM]+|\d+|KEPUTUSAN|PERATURAN|:))\b(?![^\n]*(?:Undang-Undang|UU\s+No))[^\n]*/g)
+    );
+    if (fallbackMatches.length > 0) {
+      const lastMatch = fallbackMatches[fallbackMatches.length - 1];
+      if (lastMatch.index !== undefined) {
+        lampiranStartIdx = lastMatch.index;
+      }
+    }
+  }
+
+  // Kumpulkan baris pasal/diktum yang memerintahkan/merujuk ke Lampiran
+  const refSnippets: string[] = [];
+  const bodyLimitText = lampiranStartIdx >= 0 ? text.slice(0, lampiranStartIdx) : text;
+  const bodyLimitLines = bodyLimitText.split('\n');
+  for (let idx = 0; idx < bodyLimitLines.length; idx++) {
+    if (/\blampiran\b/i.test(bodyLimitLines[idx])) {
+      const start = Math.max(0, idx - 1);
+      const end = Math.min(bodyLimitLines.length, idx + 2);
+      refSnippets.push(bodyLimitLines.slice(start, end).join(' ').trim());
+      if (refSnippets.length >= 12) break;
+    }
+  }
+  const bodyReferences =
+    refSnippets.length > 0
+      ? refSnippets.map((s, i) => `${i + 1}. ${s}`).join('\n')
+      : '(Tidak ditemukan kalimat perintah atau rujukan eksplisit kepada "Lampiran" di dalam batang tubuh/diktum.)';
+
+  if (lampiranStartIdx < 0) {
+    return {
+      hasLampiranSection: false,
+      bodyReferences,
+      lampiranSample:
+        '[TIDAK TERDETEKSI BAGIAN/HALAMAN LAMPIRAN DI DALAM TEKS DRAF YANG DIUNGGAH]',
+    };
+  }
+
+  const lampiranFull = text.slice(lampiranStartIdx).trim();
+  const MAX_SAMPLE = 32000;
+  let lampiranSample = lampiranFull;
+
+  if (lampiranFull.length > MAX_SAMPLE) {
+    const head = lampiranFull.slice(0, 14000);
+    const midStart = Math.max(14000, Math.floor(lampiranFull.length / 2) - 4500);
+    const mid = lampiranFull.slice(midStart, midStart + 9000);
+    const tail = lampiranFull.slice(lampiranFull.length - 9000);
+    lampiranSample = `[DOKUMEN LAMPIRAN PANJANG: Total ${lampiranFull.length.toLocaleString('id-ID')} karakter. Diambil sampel strategis awal, tengah, dan akhir.]
+
+--- SAMPEL AWAL LAMPIRAN (Judul, Nomor, Pengantar, & Bagian Pertama) ---
+${head}
+
+--- SAMPEL TENGAH LAMPIRAN ---
+${mid}
+
+--- SAMPEL AKHIR LAMPIRAN (Bagian Akhir & Blok Tanda Tangan/Pengesahan) ---
+${tail}`;
+  }
+
+  return {
+    hasLampiranSection: true,
+    bodyReferences,
+    lampiranSample,
+  };
+}
+
+function buildStagePrompt(params: {
+  stage: AnalyzerStageId;
+  legalProductType: string;
+  draftFileName: string;
+  draftText: string;
+  referenceSection: string;
+  userInstruction: string;
+  previousSummaries: string;
+}): string {
+  const {
+    stage,
+    legalProductType,
+    draftFileName,
+    draftText,
+    referenceSection,
+    userInstruction,
+    previousSummaries,
+  } = params;
+
+  const typeLabel =
+    legalProductType === 'Perda'
+      ? 'Peraturan Daerah (Perda) — instrumen legislasi bersama DPRD dan Kepala Daerah (regeling)'
+      : legalProductType === 'SK'
+      ? 'Keputusan Kepala Daerah / Surat Keputusan (SK) — penetapan administratif konkret, individual, dan final (beschikking)'
+      : 'Peraturan Kepala Daerah / Perkada (Pergub / Perbup / Perwali) — peraturan pelaksanaan eksekutif (regeling)';
+
+  const instructionBlock = userInstruction?.trim()
+    ? `ARAHAN FOKUS KHUSUS DARI PENGGUNA:\n"${userInstruction.trim()}"\n`
+    : 'ARAHAN FOKUS KHUSUS: Lakukan audit menyeluruh terhadap kewenangan daerah, teknik penyusunan, harmonisasi vertikal, dan asas lex certa.';
+
+  const prevBlock = previousSummaries?.trim()
+    ? `\nRINGKASAN TEMUAN TAHAP SEBELUMNYA (WAJIB dijadikan dasar konsistensi & penilaian):\n${previousSummaries.slice(0, 16000)}\n`
+    : '';
+
+  let stageTask = '';
+  switch (stage) {
+    case 'judul':
+      stageTask = `
+TUGAS: SUSUN BARIS EVALUASI BAGIAN **1. JUDUL** UNTUK TABEL MATRIKS EVALUASI STRUKTUR PEMBUKAAN.
+
+Poin evaluasi wajib:
+- Kesesuaian jenis regulasi (${typeLabel}) dengan kewenangan pejabat pembentuk.
+- Penamaan objek pengaturan yang jelas, singkat, padat, tidak multitafsir.
+- Kepatuhan huruf kapital seluruhnya, simetris/tengah, tanpa tanda titik di akhir, format Nomor & Tahun, kata "TENTANG", serta kesesuaian dengan materi muatan.
+
+FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
+| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **1. JUDUL** | (kutipan persis judul pada draf) | (kritik tajam mengacu Lampiran II UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018) | (rumusan judul perbaikan siap pakai) |
+
+Setelah tabel, tambahkan tepat satu blok kutipan:
+> **Usulan Redaksi Final Judul:** [Tulis ulang judul lengkap dalam huruf kapital, tanpa titik di akhir]`;
+      break;
+
+    case 'menimbang':
+      stageTask = `
+TUGAS: SUSUN BARIS EVALUASI BAGIAN **2. KONSIDERANS "MENIMBANG"** UNTUK TABEL MATRIKS EVALUASI STRUKTUR PEMBUKAAN.
+
+Poin evaluasi wajib:
+- Bedah **SATU PER SATU** setiap huruf yang ada di draf (huruf a, b, c, dst.) dan WAJIB klasifikasikan secara eksplisit apakah termasuk landasan **Filosofis**, **Sosiologis**, atau **Yuridis**.
+- Jika ada unsur yang hilang (misal tidak ada landasan filosofis atau sosiologis pada Perda/Perkada), tambahkan satu baris khusus untuk mencatat unsur yang hilang tersebut.
+- Khusus untuk **SK (Beschikking)**: evaluasi kesesuaiannya dengan kebutuhan penetapan administratif yang konkret, faktual, dan tidak berlebihan memuat uraian normatif umum.
+- Periksa pula penggunaan kata "bahwa", tanda titik koma (\`;\`), dan butir penutup pertimbangan.
+
+FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
+| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **2. MENIMBANG (huruf a)** | (kutipan persis) | **[Klasifikasi: Filosofis/Sosiologis/Yuridis]** — (analisis tajam) | (redaksi perbaikan siap pakai) |
+| **2. MENIMBANG (huruf b)** | ... | ... | ... |
+
+Setelah tabel, tambahkan tepat satu blok kutipan:
+> **Usulan Redaksi Final Konsiderans Menimbang:** (tulis ulang ringkas huruf a, b, c, ... yang sudah sesuai teknik penyusunan)`;
+      break;
+
+    case 'mengingat':
+      stageTask = `
+TUGAS: SUSUN BARIS EVALUASI BAGIAN **3. DASAR HUKUM "MENGINGAT"** UNTUK TABEL MATRIKS EVALUASI STRUKTUR PEMBUKAAN.
+
+Poin evaluasi wajib:
+- Audit ketepatan urutan hierarki sesuai Pasal 7 & 8 UU 12/2011 jo. UU 13/2022 (**UUD 1945 -> UU -> PP -> Perpres -> Permen -> Perda**) serta kronologis tahun pada tingkat yang setara.
+- **Deteksi tegas peraturan yang SUDAH DICABUT / DIUBAH** (misalnya masih memakai UU No. 36/2009 tentang Kesehatan yang sudah dicabut UU No. 17/2023 tentang Kesehatan; UU No. 12/2011 tanpa UU 15/2019 & UU 13/2022; UU No. 23/2014 tanpa UU No. 6/2023; dll.).
+- Identifikasi peraturan yang tidak relevan langsung sebagai dasar kewenangan pembentukan atau tidak ada dalam perintah langsung pendelegasian.
+- Evaluasi kelengkapan Lembaran Negara (LN) / Tambahan Lembaran Negara (TLN) serta tanda baca titik koma (\`;\`).
+
+FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
+| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **3. MENGINGAT (butir 1)** | (kutipan persis) | (analisis hierarki, status dicabut/diubah Omnibus Law, relevansi kewenangan) | (redaksi perbaikan lengkap dengan LN/TLN atau hapus) |
+(Lanjutkan untuk setiap butir + 1 baris tambahan jika ada peraturan wajib yang hilang atau urutan hierarki salah.)
+
+Setelah tabel, tambahkan tepat satu blok kutipan:
+> **Usulan Urutan Final Dasar Hukum Mengingat:** (susunan lengkap berurutan dari hierarki tertinggi ke terendah)`;
+      break;
+
+    case 'memperhatikan':
+      stageTask = `
+TUGAS: SUSUN BARIS EVALUASI BAGIAN **4. DIKTUM "MEMPERHATIKAN"** UNTUK TABEL MATRIKS EVALUASI STRUKTUR PEMBUKAAN.
+
+Poin evaluasi wajib:
+- Jika **SK (Keputusan Kepala Daerah)**: evaluasi apakah naskah dinas/surat/berita acara/pedoman teknis yang dicantumkan sah, memiliki nomor/tanggal/penerbit jelas, dan relevan secara administratif. Jika ada UU/PP masuk ke *Memperhatikan*, kritik tegas agar dipindahkan ke *Mengingat*.
+- Jika **Perda atau Perkada (Regeling)**: tegaskan bahwa sesuai Lampiran II UU 12/2011 & Permendagri 80/2015 jo. 120/2018, diktum *"Memperhatikan"* **TIDAK digunakan** dalam peraturan perundang-undangan. Jika tercantum di draf, wajib dihapus/dipindahkan; jika tidak ada, nyatakan ketiadaannya **SUDAH TEPAT**.
+
+FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
+| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **4. MEMPERHATIKAN** | (kutipan persis atau [Tidak tercantum dalam draf]) | (analisis keabsahan administratif atau larangan pada regeling) | (tindakan hapus/pindah/perbaiki nomor surat atau pertahankan kosong) |`;
+      break;
+
+    case 'batang_tubuh':
+      stageTask = `
+TUGAS: SUSUN BAGIAN **III. MATRIKS BEDAH & KRITIK PASAL DEMI PASAL (ATAU DIKTUM DEMI DIKTUM)** SECARA MENYELURUH.
+
+Poin audit wajib:
+- Periksa pula kelengkapan struktur peralihan antara Pembukaan dan Batang Tubuh (klausul **Dengan Persetujuan Bersama DPRD** — WAJIB pada Perda, DILARANG pada Perkada/SK; diktum **MEMUTUSKAN: Menetapkan :**; blok tanda tangan penetapan & pengundangan).
+- Bedah setiap **Pasal / Ayat** (untuk Perda/Perkada) atau setiap **Diktum KESATU, KEDUA, KETIGA, ...** (untuk SK) yang ada di draf secara sistematis — JANGAN dilewati!
+- **Perda**: boleh memuat sanksi pidana kurungan maks. 6 bulan / denda maks. Rp50.000.000 (UU 23/2014).
+- **Perkada**: DILARANG memuat sanksi pidana (hanya sanksi administratif).
+- **SK (Beschikking)**: DILARANG memuat norma umum mengikat publik atau sanksi pidana/denda; diktum terakhir wajib mengatur berlakunya SK & klausul perbaikan kekeliruan administratif.
+- Sebutkan secara **spesifik pasal dalam UU/PP/Permendagri pembanding** yang berpotensi dilanggar atau tumpang tindih, serta kritik terhadap kalimat ambigu/multitafsir (Asas *Lex Certa*, penggunaan kata "wajib"/"dapat"/"dilarang").
+- Pada kolom **Tingkat Risiko**, WAJIB gunakan salah satu kata baku ini saja (tanpa tambahan kata lain): **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
+- Pada kolom **Rekomendasi Redaksi Baru**, tuliskan ulang bunyi pasal/ayat/diktum tersebut secara utuh & siap salin sesuai standar legal drafting.
+
+FORMAT OUTPUT WAJIB (PERSIS 5 KOLOM, TANPA TEKS PEMBUKA):
+| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+| --- | --- | --- | --- | --- |
+| **Klausul Pengesahan / Persetujuan Bersama** | ... | KRITIS / SEDANG / MINOR / SESUAI | ... | ... |
+| **Pasal 1 / KESATU** | ... | ... | ... | ... |
+(Lanjutkan hingga seluruh pasal/diktum dan blok Penutup/Tanda Tangan terbedah lengkap.)`;
+      break;
+
+    case 'lampiran': {
+      const lampCtx = extractLampiranContext(draftText);
+      stageTask = `
+TUGAS: SUSUN BAGIAN **IV. ANALISIS & AUDIT LAMPIRAN** DALAM BENTUK **TABEL MATRIKS 5 KOLOM** SECARA KOMPREHENSIF, TAJAM, DAN SISTEMATIS.
+
+Status deteksi lampiran dalam draf: ${lampCtx.hasLampiranSection ? 'DITEMUKAN BAGIAN LAMPIRAN' : 'TIDAK TERDETEKSI HALAMAN LAMPIRAN'}.
+
+WAJIB MENCAKUP **DUA LAPIS AUDIT** DI DALAM SATU TABEL MATRIKS 5 KOLOM:
+
+**LAPIS A — 3 Baris Audit Struktural Lampiran:**
+1. **Judul & Nomor Lampiran (rujukan Pasal/Diktum ...)** — Uji kesesuaian penulisan sudut kanan atas (*LAMPIRAN / LAMPIRAN I / dst.* diikuti jenis, nomor, tahun, frasa *TENTANG* tanpa titik akhir, dan tanpa pencantuman rentang tahun jika berlaku terus-menerus sesuai Lampiran II angka 192–197 UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018), serta cocokkan dengan pasal/diktum pengamanat di batang tubuh (tandai **KRITIS** jika pasal/diktum memerintahkan Lampiran namun fisiknya hilang).
+2. **Substansi, Nomenklatur & Format Lampiran** — Audit konsistensi nomenklatur jabatan/unit/perangkat daerah terhadap SOTK/regulasi pembanding, kejelasan struktur tabel/pedoman, serta pastikan tidak menyelipkan norma larangan atau sanksi pidana/denda baru di luar batang tubuh.
+3. **Anomali / Kesalahan Fatal Sampel Lampiran** — Deteksi teks placeholder (*"..."*, *"XXX"*, \`\${ttd_pengirim}\`, *"[Nama Pejabat]"*), artefak kode/template digital, salah blok pengesahan/tanda tangan (rujuk Permendagri No. 1 Tahun 2023), lompatan penomoran, atau rujukan UU lama yang telah dicabut.
+
+**LAPIS B — Baris Audit Substantif & Teknis per Butir / Matriks / Sub-Lampiran (WAJIB bila Lampiran memiliki tabel/matriks/indikator/butir!):**
+Selain 3 baris Lapis A di atas, **bedah satu per satu butir/indikator/bagian/matriks spesifik yang bermasalah** di dalam **Lampiran I, Lampiran II, dst.** (minimal 4–8 baris tambahan bila teks lampiran memuat isi substantif):
+- **Kontradiksi matematis/satuan/angka antar-kolom atau antar-Lampiran** (mis. \`%\` tertukar \`permil\` / ‰, salah ketik \`%%\`, perbedaan nilai antara Lampiran I vs Lampiran II, kesalahan batas tahun/tanggal).
+- **Cacat logika target / operator pembanding** (mis. operator \`<=\` tertukar \`>=\` atau \`<\` vs \`>\`, target tahunan \`100%\` padahal standar ambang batas maksimal \`<= 20%\`).
+- **Standar teknis / keselamatan / pelayanan yang di bawah ambang wajib regulasi nasional** (mis. ketersediaan APD/keselamatan pasien < 100%, standar kematian IGD terlalu tinggi, uang muka darurat vs UU Kesehatan terbaru/PP/Permenkes/Kepmenkes/Permendagri pembanding).
+- **Inkonsistensi uraian teknis, rumus pembilang-penyebut, & copy-paste** (mis. fraksi tanpa pengali \`x 100%\` atau \`x 1000 permil\`, definisi operasional yang terduplikasi antar-unit berbeda, penanggung jawab pengumpul data tidak selaras).
+- Sebutkan secara spesifik nomor lampiran, nomor matriks, dan butirnya pada kolom pertama (contoh: **Lampiran I: Matriks No. 1 (Gawat Darurat Butir 7 & 8)**, **Lampiran II (Uraian Teknis Butir 1 s.d. 21)**).
+
+Pada kolom **Tingkat Risiko**, WAJIB gunakan salah satu label baku ini saja: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
+Tip: Untuk operator pembanding/satuan gunakan notasi yang jelas dan aman cetak PDF seperti \`<=\`, \`>=\`, \`x 100%\`, dan \`permil\` (atau kata "per mil").
+
+FORMAT OUTPUT WAJIB (PERSIS 5 KOLOM, TANPA TEKS PEMBUKA):
+| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+| --- | --- | --- | --- | --- |
+| **Judul & Nomor Lampiran (rujukan Pasal/Diktum ...)** | (kutipan persis atau [Tidak tercantum dalam draf]) | KRITIS / SEDANG / MINOR / SESUAI | (uji kesesuaian dengan pasal/diktum pengamanat & Lampiran II UU 12/2011) | (redaksi perbaikan siap pakai) |
+| **Substansi, Nomenklatur & Format Lampiran** | ... | ... | ... | ... |
+| **Anomali / Kesalahan Fatal Sampel Lampiran** | ... | ... | ... | ... |
+| **Lampiran I: [Nomor Matriks / Bagian / Butir Spesifik]** | (kutipan persis indikator/angka/rumusan bermasalah) | KRITIS / SEDANG / MINOR / SESUAI | (analisis kontradiksi angka/logika/regulasi pembanding spesifik beserta pasal UU/PP/Permen/Kepmenkes) | (rumusan & nilai standar perbaikan siap pakai) |
+(Lanjutkan baris Lapis B untuk setiap butir/indikator/bagian Lampiran I, II, dst. yang bermasalah pada sampel halaman lampiran. Jika tidak ada lampiran DAN tidak ada pasal/diktum pengamanat, cukup 1 baris berstatus SESUAI.)
+
+RUJUKAN "LAMPIRAN" YANG DITEMUKAN DI BATANG TUBUH / DIKTUM:
+${lampCtx.bodyReferences}
+
+SAMPEL HALAMAN LAMPIRAN YANG DIANALISIS:
+"""
+${lampCtx.lampiranSample}
+"""`;
+      break;
+    }
+
+    case 'ringkasan_eksekutif':
+    default:
+      stageTask = `
+TUGAS: SUSUN **BAGIAN I (RINGKASAN EKSEKUTIF & SKOR KEPATUHAN REGULASI)** DAN **BAGIAN V (PENUTUP & REKOMENDASI TINDAK LANJUT)** BERDASARKAN SELURUH TEMUAN TAHAP 1–6 (TERMASUK ANALISA LAMPIRAN) DI BAWAH INI.
+
+PENTING: Anda akan mengembalikan DUA bagian terpisah dengan penanda persis \`===SECTION_V===\` di antara keduanya agar sistem dapat menempatkan Bagian I di awal laporan dan Bagian V di akhir laporan.
+
+### FORMAT BAGIAN I (sebelum ===SECTION_V===):
+Tampilkan tabel skor 4 indikator wajib + baris Skor Kepatuhan Total (rata-rata tertimbang 0–100%) dan tepat salah satu status kesimpulan berikut:
+- *Layak Ditetapkan dengan Perbaikan Minor* (jika skor ≥ 80 dan tidak ada pelanggaran kewenangan/sanksi pidana ilegal)
+- *Perlu Revisi Substansial* (jika skor 55–79 atau terdapat cacat teknik/konsiderans/hierarki/lampiran sedang–berat)
+- *Tidak Layak - Bertentangan dengan Regulasi Lebih Tinggi* (jika skor < 55 atau terdapat cacat fatal seperti sanksi pidana di Perkada, norma umum/denda di SK, atau Persetujuan Bersama DPRD pada Perkada)
+
+Format tepat Bagian I:
+| Indikator Kepatuhan Regulasi | Skor (0–100%) | Catatan Ringkas Penilaian |
+| --- | --- | --- |
+| **1. Kepatuhan Teknik Penyusunan (UU 12/2011 & Permendagri 80/2015)** | [angka]% | (alasan singkat tajam, termasuk kepatuhan format Lampiran) |
+| **2. Harmonisasi Vertikal (Kesesuaian dengan UU/PP/Permen Terbaru)** | [angka]% | (alasan singkat tajam) |
+| **3. Kewenangan & Kelembagaan** | [angka]% | (alasan singkat tajam, termasuk konsistensi nomenklatur Lampiran) |
+| **4. Kejelasan Rumusan Norma (Asas *Lex Certa*)** | [angka]% | (alasan singkat tajam) |
+| **SKOR KEPATUHAN TOTAL** | **[angka]%** | **Status: [Tulis persis salah satu dari 3 status kesimpulan]** |
+
+**Temuan Kritis Utama (Red Flags):**
+- (poin 1 — kesalahan paling fatal yang wajib segera diperbaiki)
+- (poin 2)
+- (poin 3)
+
+===SECTION_V===
+
+### FORMAT BAGIAN V (setelah ===SECTION_V===):
+Tulis paragraf **Kesimpulan Akhir Kelayakan Draf** yang tegas dan objektif, diikuti **Daftar Langkah Tindak Lanjut Konkret** (bernomor 1, 2, 3, ...) termasuk perbaikan Lampiran bila ditemukan anomali/ketidaksesuaian, sebelum draf diajukan ke tahap harmonisasi Kemenkumham/Biro Hukum Provinsi atau penandatanganan Kepala Daerah.`;
+      break;
+  }
+
+  return `${stageTask}
+
+KONTEKS PRODUK HUKUM:
+- Jenis Produk Hukum yang Dianalisis: ${typeLabel}
+- Nama Berkas Draf Utama: ${draftFileName}
+
+${instructionBlock}
+${prevBlock}
+BAHAN RUJUKAN / PEMBANDING DARI PENGGUNA:
+${referenceSection}
+
+${
+  stage === 'lampiran'
+    ? `(Fokus input draf utama untuk tahap ini sudah disaring ke rujukan pasal/diktum pengamanat dan sampel halaman Lampiran di atas agar analisis lebih tajam & cepat.)`
+    : `TEKS DRAF UTAMA YANG DIANALISIS:\n"""\n${draftText.slice(0, 60000)}\n"""`
+}
+
+ATURAN KETAT FORMAT OUTPUT:
+- Jangan bungkus output dalam blok kode (\`\`\`markdown).
+- Jangan tambahkan heading besar \`# \` atau \`## \` yang mengulang judul bab (kecuali penanda \`===SECTION_V===\` khusus tahap ringkasan_eksekutif).
+- Pastikan seluruh baris tabel pipe table berada pada 1 baris utuh (tanpa newline mentah di dalam sel).`;
+}
+
+function generateFallbackStageAnalysis(
+  stage: AnalyzerStageId,
+  legalProductType: string,
+  draftFileName: string
+): string {
+  const label =
+    legalProductType === 'Perda'
+      ? 'Peraturan Daerah (Perda)'
+      : legalProductType === 'SK'
+      ? 'Keputusan Kepala Daerah (SK)'
+      : 'Peraturan Kepala Daerah (Perkada)';
+
+  switch (stage) {
+    case 'judul':
+      return `| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **1. JUDUL** | Merujuk pada berkas ${draftFileName} (${label}) | Layanan AI cloud sedang padat; lakukan pemeriksaan manual atas penulisan huruf kapital seluruhnya, ketiadaan tanda titik akhir, dan kesesuaian nomenklatur dengan Lampiran II UU 12/2011 jo. UU 13/2022. | Pastikan format judul simetris tanpa titik di akhir dan sesuai kewenangan pembentuk. |
+
+> **Usulan Redaksi Final Judul:** [Periksa dan sesuaikan judul ${draftFileName} tanpa tanda baca titik di akhir]`;
+
+    case 'menimbang':
+      return `| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **2. MENIMBANG** | Merujuk pada berkas ${draftFileName} | Layanan AI cloud sedang padat; pastikan huruf a, b, c memuat secara berurutan landasan Filosofis, Sosiologis, dan Yuridis (untuk Perda/Perkada) atau kebutuhan penetapan konkret (untuk SK). | Ulangi tahap ini saat layanan stabil untuk klasifikasi otomatis per huruf. |
+
+> **Usulan Redaksi Final Konsiderans Menimbang:** [Susun ulang berdasarkan landasan Filosofis, Sosiologis, dan Yuridis secara berurutan]`;
+
+    case 'mengingat':
+      return `| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **3. MENGINGAT** | Merujuk pada berkas ${draftFileName} | Layanan AI cloud sedang padat; validasi urutan hierarki (UUD 1945 -> UU -> PP -> Perpres -> Permen -> Perda) dan pastikan tidak ada UU lama yang sudah dicabut Omnibus Law (mis. UU 36/2009 diganti UU 17/2023). | Susun ulang secara hierarkis dengan mencantumkan LN/TLN lengkap. |
+
+> **Usulan Urutan Final Dasar Hukum Mengingat:** [UUD 1945, UU Pembentukan Daerah, UU 12/2011 jo. UU 13/2022, UU 23/2014 jo. UU 6/2023, UU Sektoral Terbaru]`;
+
+    case 'memperhatikan':
+      return `| Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
+| --- | --- | --- | --- |
+| **4. MEMPERHATIKAN** | Merujuk pada berkas ${draftFileName} | Untuk Perda/Perkada (regeling), diktum Memperhatikan wajib ditiadakan. Untuk SK (beschikking), pastikan hanya memuat naskah dinas/rekomendasi sah (bukan UU/PP). | Sesuaikan dengan jenis instrumen hukum ${label}. |`;
+
+    case 'batang_tubuh':
+      return `| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+| --- | --- | --- | --- | --- |
+| **Batang Tubuh (${label})** | Merujuk pada berkas ${draftFileName} | SEDANG | Layanan AI cloud sedang padat sementara. Periksa ulang kepatuhan norma terhadap UU No. 12/2011 jo. UU 13/2022, Permendagri No. 80/2015 jo. 120/2018, dan batasan sanksi sesuai jenis produk hukum. | Ulangi tahap ini beberapa saat lagi untuk audit pasal demi pasal penuh dari AI. |`;
+
+    case 'lampiran':
+      return `| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+| --- | --- | --- | --- | --- |
+| **Lampiran (${label})** | Merujuk pada berkas ${draftFileName} | SEDANG | Layanan AI cloud sedang padat sementara. Verifikasi manual kesesuaian judul/nomor Lampiran dengan pasal/diktum yang memerintahkannya (Lampiran II UU 12/2011 jo. UU 13/2022), konsistensi nomenklatur jabatan/format tabel terhadap regulasi pembanding, serta anomali pada halaman lampiran. | Ulangi tahap Analisa Lampiran beberapa saat lagi untuk audit otomatis penuh dari AI. |`;
+
+    case 'ringkasan_eksekutif':
+    default:
+      return `| Indikator Kepatuhan Regulasi | Skor (0–100%) | Catatan Ringkas Penilaian |
+| --- | --- | --- |
+| **1. Kepatuhan Teknik Penyusunan (UU 12/2011 & Permendagri 80/2015)** | 65% | Memerlukan verifikasi ulang karena layanan AI cloud sedang padat. |
+| **2. Harmonisasi Vertikal (Kesesuaian dengan UU/PP/Permen Terbaru)** | 65% | Perlu pencocokan manual dengan UU/PP terbaru. |
+| **3. Kewenangan & Kelembagaan** | 70% | Pastikan batasan kewenangan Perda/Perkada/SK terjaga. |
+| **4. Kejelasan Rumusan Norma (Asas *Lex Certa*)** | 65% | Periksa potensi multitafsir bahasa hukum. |
+| **SKOR KEPATUHAN TOTAL** | **66%** | **Status: Perlu Revisi Substansial** |
+
+**Temuan Kritis Utama (Red Flags):**
+- Layanan AI cloud mengalami kepadatan saat menyusun ringkasan akhir; jalankan ulang tahap Ringkasan Eksekutif untuk skor berbasis temuan AI penuh.
+
+===SECTION_V===
+
+Berdasarkan kerangka evaluasi sementara atas **${draftFileName}** (${label}), naskah berstatus **Perlu Revisi Substansial** sembari dilakukan peninjauan lanjutan secara penuh.
+
+1. Ulangi analisis pada tahap yang mengalami mode cadangan agar seluruh temuan pasal demi pasal, audit lampiran, dan skor terhitung secara otomatis oleh mesin AI.
+2. Lakukan verifikasi hierarki dasar hukum terhadap UU sektoral terbaru dan Permendagri No. 80/2015 jo. Permendagri No. 120/2018.
+3. Ajukan naskah hasil perbaikan ke Biro Hukum untuk proses harmonisasi dan pembulatan konsepsi sebelum penandatanganan.`;
+  }
+}
+
+/**
+ * Endpoint Ekstraksi Teks Dokumen (PDF / DOCX / TXT)
+ * Dipakai oleh Legislative Draft Analyzer agar berkas cukup diunggah & diekstrak sekali.
+ */
+app.post('/v1/extract-document-text', async (req: Request, res: Response) => {
+  try {
+    const { fileName, fileType, fileBase64 } = req.body || {};
+
+    if (!fileBase64 || typeof fileBase64 !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Data berkas (fileBase64) wajib disertakan.',
+      });
+    }
+
+    const safeFileName = typeof fileName === 'string' && fileName.trim() ? fileName.trim() : 'dokumen.txt';
+    const safeMime = typeof fileType === 'string' ? fileType : 'application/octet-stream';
+
+    const base64Data = fileBase64.replace(/^data:[^;]+;base64,/, '');
+    const buffer = Buffer.from(base64Data, 'base64');
+
+    if (buffer.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Berkas "${safeFileName}" kosong atau tidak dapat dibaca.`,
+      });
+    }
+
+    const text = (await extractTextFromBuffer(buffer, safeMime, safeFileName)).trim();
+
+    return res.status(200).json({
+      success: true,
+      fileName: safeFileName,
+      mimeType: safeMime,
+      size: buffer.length,
+      charCount: text.length,
+      text: text || `[Teks tidak dapat diekstrak otomatis dari "${safeFileName}". Pastikan berkas bukan hasil scan gambar murni.]`,
+    });
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/extract-document-text]:', error);
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Gagal mengekstrak teks dari dokumen.',
+    });
+  }
+});
+
+/**
+ * Endpoint Analisis Bertahap (Sequential Stage Audit)
+ * POST /v1/analyze-draft-stage
+ */
+app.post('/v1/analyze-draft-stage', async (req: Request, res: Response) => {
+  try {
+    const {
+      stage,
+      legalProductType,
+      draftFileName,
+      draftText,
+      referenceFiles,
+      userInstruction,
+      previousSummaries,
+    } = req.body || {};
+
+    if (!stage || !VALID_ANALYZER_STAGES.includes(stage as AnalyzerStageId)) {
+      return res.status(400).json({
+        success: false,
+        message: `Tahap analisis tidak valid. Gunakan salah satu: ${VALID_ANALYZER_STAGES.join(', ')}.`,
+      });
+    }
+
+    if (!draftText || typeof draftText !== 'string' || draftText.trim().length < 20) {
+      return res.status(400).json({
+        success: false,
+        message: 'Teks draf utama terlalu singkat atau kosong. Pastikan berkas draf utama memiliki teks yang dapat dibaca.',
+      });
+    }
+
+    const validType =
+      legalProductType === 'Perda' || legalProductType === 'SK' || legalProductType === 'Perkada'
+        ? legalProductType
+        : 'Perkada';
+
+    const refList: Array<{ name: string; text: string }> = Array.isArray(referenceFiles)
+      ? referenceFiles
+          .filter((r: any) => r && typeof r.text === 'string' && r.text.trim().length > 0)
+          .slice(0, 8)
+      : [];
+
+    const referenceSection =
+      refList.length > 0
+        ? refList
+            .map(
+              (r, idx) =>
+                `### RUJUKAN PEMBANDING ${idx + 1}: ${String(r.name || 'Dokumen Rujukan')}\n${r.text.slice(0, 12000)}`
+            )
+            .join('\n\n')
+        : '(Tidak ada dokumen pembanding tambahan yang diunggah. Gunakan batu uji standar: UU No. 12/2011 jo. UU 15/2019 & UU 13/2022, Permendagri No. 80/2015 jo. Permendagri 120/2018, serta UU sektoral terbaru yang relevan dengan judul/substansi draf.)';
+
+    const stagePrompt = buildStagePrompt({
+      stage: stage as AnalyzerStageId,
+      legalProductType: validType,
+      draftFileName: typeof draftFileName === 'string' && draftFileName.trim() ? draftFileName.trim() : 'Draf_Produk_Hukum',
+      draftText,
+      referenceSection,
+      userInstruction: typeof userInstruction === 'string' ? userInstruction : '',
+      previousSummaries: typeof previousSummaries === 'string' ? previousSummaries : '',
+    });
+
+    const candidateModels = ['gemini-3.5-flash-lite', 'gemini-helium'];
+    let markdownOutput = '';
+    let usedModel = 'gemini-3.5-flash-lite';
+
+    for (let i = 0; i < candidateModels.length; i++) {
+      const modelCandidate = candidateModels[i];
+      try {
+        console.log(`[ANALYZER] Menjalankan tahap "${stage}" (${validType}) dengan model ${modelCandidate}...`);
+        const response = await ai.models.generateContent({
+          model: modelCandidate,
+          contents: stagePrompt,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION_LEGAL_CRITIC,
+            temperature: 0.2,
+            topP: 0.92,
+            thinkingConfig: { thinkingBudget: 1024 },
+          },
+        });
+
+        if (response.text && response.text.trim().length > 60) {
+          markdownOutput = response.text.trim();
+          usedModel = modelCandidate;
+          console.log(`[ANALYZER] Tahap "${stage}" selesai (${markdownOutput.length} karakter) via ${usedModel}.`);
+          break;
+        }
+      } catch (genError: any) {
+        const msg = genError?.message || String(genError);
+        console.warn(`[ANALYZER] Model ${modelCandidate} gagal pada tahap "${stage}": ${msg}`);
+        if (i < candidateModels.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 700));
+        }
+      }
+    }
+
+    if (!markdownOutput) {
+      markdownOutput = generateFallbackStageAnalysis(
+        stage as AnalyzerStageId,
+        validType,
+        typeof draftFileName === 'string' ? draftFileName : 'Draf_Produk_Hukum'
+      );
+      usedModel = 'statutory-fallback';
+    }
+
+    return res.status(200).json({
+      success: true,
+      stage,
+      legalProductType: validType,
+      model: usedModel,
+      markdown: markdownOutput,
+      summary: markdownOutput.slice(0, 2200),
+      completedAt: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/analyze-draft-stage]:', error);
+    return res.status(500).json({
+      success: false,
+      message: error?.message || 'Terjadi kesalahan server saat menjalankan tahap analisis.',
+    });
+  }
+});
+
+/**
+ * Menyusun prompt streaming 7 tahap berurutan (dengan penanda [[STAGE:...]])
+ * yang memastikan Tahap 6 Analisa LAMPIRAN dieksekusi tepat setelah Tahap 5
+ * Matriks Bedah Pasal / Diktum.
+ */
+function buildFullStreamPrompt(params: {
+  legalProductType: string;
+  draftFileName: string;
+  bodyText: string;
+  hasLampiran: boolean;
+  lampiranCharCount: number;
+  bodyReferencesToLampiran: string;
+  lampiranSample: string;
+  referenceSection: string;
+  userInstruction: string;
+}): string {
+  const {
+    legalProductType,
+    draftFileName,
+    bodyText,
+    hasLampiran,
+    lampiranCharCount,
+    bodyReferencesToLampiran,
+    lampiranSample,
+    referenceSection,
+    userInstruction,
+  } = params;
+
+  const typeLabel =
+    legalProductType === 'Perda'
+      ? 'Peraturan Daerah (Perda) — regeling bersama DPRD & Kepala Daerah'
+      : legalProductType === 'SK'
+      ? 'Keputusan Kepala Daerah / SK — beschikking konkret, individual, dan final'
+      : 'Peraturan Kepala Daerah / Perkada (Pergub/Perbup/Perwali) — regeling eksekutif';
+
+  const instructionBlock = userInstruction?.trim()
+    ? `ARAHAN FOKUS KHUSUS PENGGUNA:\n"${userInstruction.trim()}"\n`
+    : 'ARAHAN FOKUS KHUSUS: Audit menyeluruh teknik penyusunan, harmonisasi vertikal, kewenangan, asas lex certa, dan konsistensi Lampiran.';
+
+  return `Lakukan **Audit Yuridis & Kritik Legal Drafting Komprehensif** terhadap draf **${draftFileName}** (${typeLabel}) secara CEPAT, RINGKAS, TAJAM, dan TERSTRUKTUR dalam **7 TAHAP BERURUTAN**.
+
+WAJIB gunakan **penanda tepat** \`[[STAGE:<id>]]\` di awal setiap tahap tanpa teks basa-basi di luar format, agar parser streaming dan Progress Tracker real-time bekerja presisi:
+
+1. \`[[STAGE:judul]]\`
+   Tampilkan tabel 4 kolom (\`Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi\`) untuk baris **1. JUDUL** (kesesuaian jenis regulasi, kejelasan objek, kapital seluruhnya tanpa titik akhir, sesuai Lampiran II UU 12/2011 & Permendagri 80/2015 jo. 120/2018), diikuti tepat satu baris \`> **Usulan Redaksi Final Judul:** ...\`.
+
+2. \`[[STAGE:menimbang]]\`
+   Tampilkan tabel 4 kolom (kolom sama) yang membedah **setiap huruf** konsiderans Menimbang (a, b, c, dst.) dan mengklasifikasikan eksplisit **Filosofis / Sosiologis / Yuridis** (atau kebutuhan penetapan konkret untuk SK), diikuti \`> **Usulan Redaksi Final Konsiderans Menimbang:** ...\`.
+
+3. \`[[STAGE:mengingat]]\`
+   Tampilkan tabel 4 kolom yang mengaudit hierarki dasar hukum (UUD 1945 -> UU -> PP -> Perpres -> Permen -> Perda), mendeteksi UU lama yang **dicabut/diubah Omnibus Law** (mis. UU 36/2009 diganti UU 17/2023; UU 12/2011 jo. UU 15/2019 & UU 13/2022; UU 23/2014 jo. UU 6/2023), serta LN/TLN, diikuti \`> **Usulan Urutan Final Dasar Hukum Mengingat:** ...\`.
+
+4. \`[[STAGE:memperhatikan]]\`
+   Tampilkan tabel 4 kolom yang menguji diktum Memperhatikan: untuk **Perda/Perkada** wajib ditiadakan; untuk **SK** hanya naskah dinas/rekomendasi sah (bukan UU/PP).
+
+5. \`[[STAGE:batang_tubuh]]\`
+   Tampilkan **tabel matriks 5 kolom**: \`| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |\`.
+   - Periksa klausul *Dengan Persetujuan Bersama DPRD* (wajib di Perda, dilarang di Perkada/SK), diktum *MEMUTUSKAN: Menetapkan:*, larangan sanksi pidana di Perkada, larangan norma umum/denda di SK, dan blok tanda tangan.
+   - Prioritaskan bedah detail pada **pasal/diktum substansial dan yang bermasalah**; pasal rutin yang sudah sesuai standar cukup diringkas 1 baris kelompok (mis. *"Pasal 1 s.d. Pasal 3 (Ketentuan Umum) - Sudah sesuai standar"*) kecuali pengguna meminta bedah seluruh pasal.
+   - Kolom **Tingkat Risiko** HANYA boleh berisi salah satu kata baku: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
+
+6. \`[[STAGE:lampiran]]\`
+   **WAJIB dijalankan tepat setelah Tahap 5!** Tampilkan **tabel matriks 5 kolom** yang sama: \`| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |\`.
+   Status deteksi Lampiran: ${hasLampiran ? `DITEMUKAN (${lampiranCharCount.toLocaleString('id-ID')} karakter)` : 'TIDAK TERDETEKSI HALAMAN LAMPIRAN'}.
+   **WAJIB mencakup DUA LAPIS AUDIT dalam satu tabel 5 kolom:**
+   - **Lapis A (3 baris struktural):**
+     1. \`**Judul & Nomor Lampiran (rujukan Pasal/Diktum ...)**\` — kesesuaian dengan pasal/diktum pengamanat & Lampiran II angka 192–197 UU 12/2011 (tanpa titik akhir, tanpa rentang tahun bila berlaku terus-menerus; tandai **KRITIS** jika fisik Lampiran hilang).
+     2. \`**Substansi, Nomenklatur & Format Lampiran**\` — konsistensi nomenklatur jabatan/unit/SOTK & format tabel terhadap regulasi pembanding (pastikan tidak menyelipkan norma larangan/sanksi baru).
+     3. \`**Anomali / Kesalahan Fatal Sampel Lampiran**\` — placeholder \`XXX\`/\`...\`/\`\${ttd_pengirim}\`, artefak kode, salah blok pengesahan (Permendagri 1/2023), lompatan penomoran, atau rujukan UU lama dicabut.
+   - **Lapis B (baris rinci per butir/matriks/sub-lampiran — WAJIB minimal 4–8 baris tambahan bila teks lampiran memuat tabel/indikator/butir!):**
+     Bedah secara spesifik setiap butir bermasalah pada **Lampiran I, Lampiran II, dst.** (contoh label kolom 1: \`**Lampiran I: Matriks No. 1 (Gawat Darurat Butir 7 & 8)**\`, \`**Lampiran II (Uraian Teknis Butir 1 s.d. 21)**\`):
+     - Kontradiksi matematis/satuan/angka antar-kolom atau antar-Lampiran (mis. \`%\` vs \`permil\`, salah ketik \`%%\`, beda tahun/tanggal).
+     - Cacat logika target / operator terbalik (\`<=\` vs \`>=\`, target \`100%\` pada batas maks \`<= 20%\`).
+     - Standar teknis/keselamatan/pelayanan di bawah ambang wajib regulasi nasional (rujuk pasal spesifik UU/PP/Permenkes/Kepmenkes/Permendagri terbaru).
+     - Ketidaklengkapan rumus fraksi (tanpa \`x 100%\` / \`x 1000 permil\`), definisi copy-paste antar-unit, & ketidakseragaman penanggung jawab data.
+   - Kolom **Tingkat Risiko** HANYA boleh berisi: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
+   - Untuk simbol perbandingan/satuan gunakan notasi ramah PDF seperti \`<=\`, \`>=\`, \`x 100%\`, dan \`permil\`.
+
+7. \`[[STAGE:ringkasan_eksekutif]]\`
+   Susun rangkuman akhir berdasarkan seluruh temuan Tahap 1–6 (termasuk Lampiran) dengan pemisah persis \`===SECTION_V===\`:
+   - **Sebelum \`===SECTION_V===\` (Bagian I - Ringkasan Eksekutif & Skor Kepatuhan)**:
+     Tabel 3 kolom \`| Indikator Kepatuhan Regulasi | Skor (0–100%) | Catatan Ringkas Penilaian |\` berisi tepat 4 indikator bernomor (1. Kepatuhan Teknik Penyusunan, 2. Harmonisasi Vertikal, 3. Kewenangan & Kelembagaan, 4. Kejelasan Rumusan Norma Asas *Lex Certa*) ditambah baris \`**SKOR KEPATUHAN TOTAL** | **[angka]%** | **Status: [Layak Ditetapkan dengan Perbaikan Minor / Perlu Revisi Substansial / Tidak Layak - Bertentangan dengan Regulasi Lebih Tinggi]**\`, diikuti \`**Temuan Kritis Utama (Red Flags):**\` (3–4 bullet tajam).
+   - **Setelah \`===SECTION_V===\` (Bagian V - Penutup & Rekomendasi Tindak Lanjut)**:
+     Paragraf kesimpulan tegas + daftar langkah tindak lanjut konkret bernomor (1, 2, 3, ...), termasuk perbaikan Lampiran bila ada temuan.
+
+ATURAN KETAT:
+- Jangan bungkus output dalam blok kode (\`\`\`markdown).
+- Jangan tambahkan heading besar \`# \` atau \`## \` di luar penanda \`[[STAGE:...]]\`.
+- Setiap baris tabel pipe table WAJIB berada pada satu baris utuh (tanpa newline mentah di dalam sel).
+
+${instructionBlock}
+
+BAHAN RUJUKAN / PEMBANDING:
+${referenceSection}
+
+TEKS BATANG TUBUH DRAF UTAMA:
+"""
+${bodyText.slice(0, 48000)}
+"""
+
+RUJUKAN "LAMPIRAN" YANG DITEMUKAN DI BATANG TUBUH / DIKTUM:
+${bodyReferencesToLampiran}
+
+SAMPEL HALAMAN LAMPIRAN (UNTUK TAHAP 6):
+"""
+${lampiranSample.slice(0, 32000)}
+"""`;
+}
+
+/**
+ * Endpoint Streaming Real-Time 7 Tahap (SSE)
+ * POST /v1/analyze-draft-stream
+ */
+app.post('/v1/analyze-draft-stream', async (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let clientClosed = false;
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clientClosed = true;
+    }
+  });
+
+  const sendEvent = (payload: Record<string, unknown>) => {
+    if (clientClosed || res.writableEnded) return;
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  try {
+    const {
+      legalProductType,
+      draftFileName,
+      draftText,
+      bodyText,
+      lampiranSample,
+      hasLampiran,
+      lampiranCharCount,
+      bodyReferencesToLampiran,
+      referenceFiles,
+      userInstruction,
+    } = req.body || {};
+
+    const rawDraft = typeof draftText === 'string' ? draftText : '';
+    const effectiveBody = typeof bodyText === 'string' && bodyText.trim().length > 0 ? bodyText : rawDraft;
+
+    if (!effectiveBody || effectiveBody.trim().length < 20) {
+      sendEvent({
+        type: 'error',
+        message: 'Teks draf utama terlalu singkat atau kosong. Pastikan berkas memiliki teks yang dapat dibaca.',
+      });
+      res.end();
+      return;
+    }
+
+    const validType =
+      legalProductType === 'Perda' || legalProductType === 'SK' || legalProductType === 'Perkada'
+        ? legalProductType
+        : 'Perkada';
+
+    const refList: Array<{ name: string; text: string }> = Array.isArray(referenceFiles)
+      ? referenceFiles
+          .filter((r: any) => r && typeof r.text === 'string' && r.text.trim().length > 0)
+          .slice(0, 8)
+      : [];
+
+    const referenceSection =
+      refList.length > 0
+        ? refList
+            .map(
+              (r, idx) =>
+                `### RUJUKAN PEMBANDING ${idx + 1}: ${String(r.name || 'Dokumen Rujukan')}\n${r.text.slice(0, 10000)}`
+            )
+            .join('\n\n')
+        : '(Tidak ada dokumen pembanding tambahan yang diunggah. Gunakan batu uji standar: UU No. 12/2011 jo. UU 15/2019 & UU 13/2022, Permendagri No. 80/2015 jo. Permendagri 120/2018, serta UU sektoral terbaru.)';
+
+    // Gunakan hasil smart splitter klien jika tersedia; fallback ke ekstraktor server bila tidak dikirim
+    let finalHasLampiran = Boolean(hasLampiran);
+    let finalLampiranChars = typeof lampiranCharCount === 'number' ? lampiranCharCount : 0;
+    let finalLampiranRefs = typeof bodyReferencesToLampiran === 'string' ? bodyReferencesToLampiran : '';
+    let finalLampiranSample = typeof lampiranSample === 'string' ? lampiranSample : '';
+
+    if (!finalLampiranSample) {
+      const serverCtx = extractLampiranContext(rawDraft || effectiveBody);
+      finalHasLampiran = serverCtx.hasLampiranSection;
+      finalLampiranChars = serverCtx.hasLampiranSection ? serverCtx.lampiranSample.length : 0;
+      finalLampiranRefs = serverCtx.bodyReferences;
+      finalLampiranSample = serverCtx.lampiranSample;
+    }
+
+    const safeFileName =
+      typeof draftFileName === 'string' && draftFileName.trim() ? draftFileName.trim() : 'Draf_Produk_Hukum';
+    const safeInstruction = typeof userInstruction === 'string' ? userInstruction : '';
+    const candidateModels = ['gemini-3.5-flash-lite', 'gemini-helium'];
+    let usedModel = 'gemini-3.5-flash-lite';
+
+    const streamPhase = async (label: string, phasePrompt: string): Promise<string> => {
+      for (let i = 0; i < candidateModels.length; i++) {
+        if (clientClosed) return '';
+        const modelCandidate = candidateModels[i];
+        try {
+          console.log(`[ANALYZER-STREAM] Fase "${label}" (${validType}) via ${modelCandidate}...`);
+          const responseStream = await ai.models.generateContentStream({
+            model: modelCandidate,
+            contents: phasePrompt,
+            config: {
+              systemInstruction: SYSTEM_INSTRUCTION_LEGAL_CRITIC,
+              temperature: 0.2,
+              topP: 0.92,
+              thinkingConfig: { thinkingBudget: 1024 },
+            },
+          });
+
+          let phaseText = '';
+          for await (const chunk of responseStream) {
+            if (clientClosed) break;
+            const textChunk = chunk?.text;
+            if (textChunk) {
+              phaseText += textChunk;
+              sendEvent({ type: 'chunk', text: textChunk });
+            }
+          }
+
+          if (phaseText.trim().length > 40 || clientClosed) {
+            usedModel = modelCandidate;
+            console.log(`[ANALYZER-STREAM] Fase "${label}" selesai (${phaseText.length} kar.) via ${usedModel}.`);
+            return phaseText;
+          }
+        } catch (err: any) {
+          const msg = err?.message || String(err);
+          console.warn(`[ANALYZER-STREAM] Fase "${label}" gagal pada ${modelCandidate}: ${msg}`);
+          if (i < candidateModels.length - 1 && !clientClosed) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+          }
+        }
+      }
+      return '';
+    };
+
+    sendEvent({ type: 'start', model: candidateModels[0] });
+
+    // FASE 1: Tahap 1–5 (Judul, Menimbang, Mengingat, Memperhatikan, Batang Tubuh)
+    const phase1Prompt = `Lakukan **Audit Yuridis & Kritik Legal Drafting** terhadap draf **${safeFileName}** (${validType}) secara CEPAT, RINGKAS, TAJAM, dan TERSTRUKTUR untuk **TAHAP 1 s.d. TAHAP 5** (Tahap 6 Lampiran dan Tahap 7 Ringkasan Eksekutif akan diproses pada fase berikutnya).
+
+WAJIB gunakan **penanda tepat** \`[[STAGE:<id>]]\` di awal setiap tahap tanpa teks basa-basi:
+
+1. \`[[STAGE:judul]]\`
+   Tabel 4 kolom (\`Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi\`) untuk **1. JUDUL**, diikuti \`> **Usulan Redaksi Final Judul:** ...\`.
+
+2. \`[[STAGE:menimbang]]\`
+   Tabel 4 kolom (kolom sama) membedah **setiap huruf** konsiderans Menimbang (klasifikasi **Filosofis / Sosiologis / Yuridis** atau kebutuhan penetapan konkret untuk SK), diikuti \`> **Usulan Redaksi Final Konsiderans Menimbang:** ...\`.
+
+3. \`[[STAGE:mengingat]]\`
+   Tabel 4 kolom mengaudit hierarki (UUD 1945 -> UU -> PP -> Perpres -> Permen -> Perda), deteksi UU lama dicabut/diubah Omnibus Law (mis. UU 36/2009 diganti UU 17/2023; UU 12/2011 jo. UU 15/2019 & UU 13/2022; UU 23/2014 jo. UU 6/2023), & LN/TLN, diikuti \`> **Usulan Urutan Final Dasar Hukum Mengingat:** ...\`.
+
+4. \`[[STAGE:memperhatikan]]\`
+   Tabel 4 kolom uji diktum Memperhatikan (wajib ditiadakan pada Perda/Perkada; khusus SK hanya naskah dinas/rekomendasi sah).
+
+5. \`[[STAGE:batang_tubuh]]\`
+   Tabel matriks 5 kolom (\`Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru\`).
+   - Cek klausul *Dengan Persetujuan Bersama DPRD* (wajib Perda, dilarang Perkada/SK), *MEMUTUSKAN: Menetapkan:*, larangan sanksi pidana di Perkada, larangan norma umum/denda di SK, dan blok tanda tangan.
+   - Prioritaskan bedah detail pasal/diktum substansial & bermasalah; pasal rutin yang sesuai cukup diringkas 1 baris kelompok kecuali diminta bedah seluruh pasal.
+   - Kolom **Tingkat Risiko** HANYA: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
+
+ATURAN KETAT:
+- Jangan bungkus output dalam blok kode (\`\`\`markdown).
+- Jangan keluarkan \`[[STAGE:lampiran]]\` atau \`[[STAGE:ringkasan_eksekutif]]\` pada fase ini.
+- Setiap baris tabel pipe table berada pada satu baris utuh.
+
+${safeInstruction.trim() ? `ARAHAN FOKUS KHUSUS:\n"${safeInstruction.trim()}"\n` : ''}
+BAHAN RUJUKAN / PEMBANDING:
+${referenceSection}
+
+TEKS BATANG TUBUH DRAF UTAMA:
+"""
+${effectiveBody.slice(0, 48000)}
+"""`;
+
+    let phase1Text = await streamPhase('tahap_1_5', phase1Prompt);
+    if (!phase1Text && !clientClosed) {
+      for (const st of ['judul', 'menimbang', 'mengingat', 'memperhatikan', 'batang_tubuh'] as AnalyzerStageId[]) {
+        const fb = `\n[[STAGE:${st}]]\n${generateFallbackStageAnalysis(st, validType, safeFileName)}\n`;
+        sendEvent({ type: 'chunk', text: fb });
+        phase1Text += fb;
+      }
+      usedModel = 'statutory-fallback';
+    }
+
+    // FASE 2: Tahap 6 Khusus — Analisa LAMPIRAN Mendalam (Lapis A Struktural + Lapis B Rinci per Butir/Matriks)
+    let phase2Text = '';
+    if (!clientClosed) {
+      sendEvent({ type: 'chunk', text: '\n[[STAGE:lampiran]]\n' });
+      const lampiranFocusedPrompt = `TUGAS: SUSUN **TABEL MATRIKS 5 KOLOM** UNTUK **TAHAP 6: ANALISIS & AUDIT LAMPIRAN** SECARA LENGKAP, MENDALAM, DAN TAJAM.
+
+Status deteksi Lampiran: ${finalHasLampiran ? `DITEMUKAN (${finalLampiranChars.toLocaleString('id-ID')} karakter)` : 'TIDAK TERDETEKSI HALAMAN LAMPIRAN'}.
+
+JANGAN meringkas seluruh temuan Lampiran hanya menjadi 3 atau 4 baris! Anda **WAJIB** menampilkan **DUA LAPIS AUDIT** secara utuh di dalam SATU tabel matriks 5 kolom:
+
+**LAPIS A (3 Baris Audit Struktural Wajib):**
+1. \`**Judul & Nomor Lampiran (rujukan Pasal/Diktum ...)**\` — Uji format sudut kanan atas (*LAMPIRAN / LAMPIRAN I / dst.*, jenis, nomor, tahun, *TENTANG* tanpa titik akhir, tanpa rentang tahun bila berlaku terus-menerus sesuai Lampiran II angka 192–197 UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018), serta cocokkan dengan pasal/diktum pengamanat di batang tubuh (tandai **KRITIS** jika pasal/diktum memerintahkan Lampiran namun fisiknya hilang).
+2. \`**Substansi, Nomenklatur & Format Lampiran**\` — Audit konsistensi nomenklatur jabatan/unit/perangkat daerah terhadap SOTK/regulasi pembanding dan kejelasan format tabel/pedoman.
+3. \`**Anomali / Kesalahan Fatal Sampel Lampiran**\` — Deteksi placeholder (*"..."*, *"XXX"*, \`\${ttd_pengirim}\`, *"[Nama Pejabat]"*), artefak kode/template digital, dan keabsahan blok tanda tangan pengesahan (Permendagri No. 1 Tahun 2023).
+
+**LAPIS B (Baris Rinci per Butir / Matriks / Sub-Lampiran — WAJIB jika ada isi tabel/indikator/butir di Lampiran!):**
+Buat **baris terpisah** untuk SETIAP butir/indikator/matriks spesifik yang mengandung anomali, kontradiksi, cacat logika, atau ketidakpatuhan regulasi pada **Lampiran I, Lampiran II, dst.** (minimal 4–8 baris tambahan bila teks memuat rincian indikator/butir!):
+- **Kontradiksi matematis/satuan/angka antar-kolom atau antar-Lampiran** (mis. \`%\` vs \`permil\`, salah ketik \`%%\`, beda tahun/tanggal/angka antara Lampiran I vs Lampiran II).
+- **Cacat logika target / operator terbalik** (mis. \`<=\` tertukar \`>=\`, target tahunan \`100%\` padahal ambang batas maksimal \`<= 20%\`).
+- **Standar teknis/keselamatan/pelayanan di bawah ambang wajib regulasi nasional** (mis. APD/keselamatan pasien < 100%, batas kematian IGD terlalu tinggi, uang muka darurat vs UU Kesehatan terbaru/PP/Permenkes/Kepmenkes/Permendagri).
+- **Ketidaklengkapan rumus fraksi/pembilang-penyebut** (tanpa pengali \`x 100%\` atau \`x 1000 permil\`), definisi operasional copy-paste antar-unit, & ketidakseragaman penanggung jawab data.
+- Gunakan label spesifik di kolom pertama (mis. \`**Lampiran I: Matriks No. 1 (Gawat Darurat Butir 7 & 8)**\`, \`**Lampiran I: Matriks No. 2 (Rawat Jalan Butir 4 & 7)**\`, \`**Lampiran II (Uraian Teknis SPM Butir 1 s.d. 21)**\`).
+
+ATURAN FORMAT:
+- Keluarkan HANYA tabel matriks 5 kolom (tanpa teks pembuka/penutup, tanpa heading besar \`#\`).
+- Header persis: \`| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |\`
+- Kolom **Tingkat Risiko** HANYA boleh berisi satu kata baku: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
+- Gunakan notasi aman PDF seperti \`<=\`, \`>=\`, \`x 100%\`, dan \`permil\`.
+- Setiap baris tabel wajib satu baris utuh tanpa newline mentah dan **DILARANG** menulis karakter pipe (\`|\`) di dalam isi sel (gunakan tanda titik koma \`; \` sebagai pemisah antar-butir agar kolom tidak bergeser).
+
+${safeInstruction.trim() ? `ARAHAN FOKUS KHUSUS:\n"${safeInstruction.trim()}"\n` : ''}
+BAHAN RUJUKAN / PEMBANDING:
+${referenceSection}
+
+RUJUKAN "LAMPIRAN" DI BATANG TUBUH / DIKTUM:
+${finalLampiranRefs}
+
+SAMPEL HALAMAN LAMPIRAN YANG DIAUDIT:
+"""
+${finalLampiranSample.slice(0, 32000)}
+"""`;
+
+      phase2Text = await streamPhase('tahap_6_lampiran', lampiranFocusedPrompt);
+      if (!phase2Text && !clientClosed) {
+        const fb = generateFallbackStageAnalysis('lampiran', validType, safeFileName);
+        sendEvent({ type: 'chunk', text: fb });
+        phase2Text = fb;
+      }
+    }
+
+    // FASE 3: Tahap 7 Khusus — Ringkasan Eksekutif (Bagian I) & Penutup (Bagian V) berbasis temuan nyata Tahap 1–6
+    if (!clientClosed) {
+      sendEvent({ type: 'chunk', text: '\n[[STAGE:ringkasan_eksekutif]]\n' });
+      const combinedSummaries = `[TEMUAN TAHAP 1-5]:\n${phase1Text.slice(0, 9000)}\n\n[TEMUAN TAHAP 6 LAMPIRAN]:\n${phase2Text.slice(0, 6000)}`;
+      const execPrompt = buildStagePrompt({
+        stage: 'ringkasan_eksekutif',
+        legalProductType: validType,
+        draftFileName: safeFileName,
+        draftText: effectiveBody,
+        referenceSection,
+        userInstruction: safeInstruction,
+        previousSummaries: combinedSummaries,
+      });
+
+      const phase3Text = await streamPhase('tahap_7_ringkasan', execPrompt);
+      if (!phase3Text && !clientClosed) {
+        sendEvent({
+          type: 'chunk',
+          text: generateFallbackStageAnalysis('ringkasan_eksekutif', validType, safeFileName),
+        });
+      }
+    }
+
+    sendEvent({ type: 'done', model: usedModel, completedAt: new Date().toISOString() });
+    res.end();
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/analyze-draft-stream]:', error);
+    sendEvent({
+      type: 'error',
+      message: error?.message || 'Terjadi kesalahan server saat melakukan streaming analisis.',
+    });
+    if (!res.writableEnded) res.end();
+  }
+});
+
+/**
  * Health check endpoint
  */
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({
     status: 'ok',
     system: 'ADHI LEGAL DRAFTING SYSTEM',
-    model: 'gemini-3.8-flash',
+    model: 'gemini-3.5-flash-lite',
     uptime: process.uptime(),
   });
 });

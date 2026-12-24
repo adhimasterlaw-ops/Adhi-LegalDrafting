@@ -9,13 +9,17 @@ import { PromptDraftingBox } from './components/PromptDraftingBox';
 import { StatutoryUploadCard } from './components/StatutoryUploadCard';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { CodeManualModal } from './components/CodeManualModal';
-import { ReferenceFileInfo, ParsedLegalBundle, DocumentTypeValue } from './types';
+import { LegislativeDraftAnalyzer } from './components/analyzer/LegislativeDraftAnalyzer';
+import { ReferenceFileInfo, ParsedLegalBundle, DocumentTypeValue, AppNavSection } from './types';
 import { requestLegalDraft, parseLegalBundle } from './services/legalDraftService';
 import { SAMPLE_LEGAL_PROMPTS } from './data/sampleLegalPrompts';
-import { ShieldCheck, Info, Scale, CheckCircle2, FileText, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Info, Scale, CheckCircle2, FileText } from 'lucide-react';
 import { BENCHMARK_BADUNG_LEGAL_BUNDLE } from './data/benchmarkLegalBundle';
+import { useAppTheme } from './context/ThemeContext';
 
 export default function App() {
+  const { theme, isLight } = useAppTheme();
+  const [activeSection, setActiveSection] = useState<AppNavSection>('drafting');
   const [command, setCommand] = useState<string>(SAMPLE_LEGAL_PROMPTS[0].prompt);
   const [documentType, setDocumentType] = useState<DocumentTypeValue>('Perbup');
   const [referenceFile, setReferenceFile] = useState<ReferenceFileInfo | null>(null);
@@ -123,41 +127,110 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500/30 selection:text-amber-200">
+    <div
+      className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
+        isLight
+          ? 'bg-[#FAFAFA] text-slate-900 selection:bg-emerald-500/20 selection:text-emerald-900'
+          : theme === 'amber-crimson'
+          ? 'bg-[#0B0F19] text-slate-100 selection:bg-rose-500/30 selection:text-rose-200'
+          : 'bg-[#0F172A] text-slate-100 selection:bg-amber-500/30 selection:text-amber-200'
+      }`}
+    >
       {/* Header Bar */}
-      <LegalHeader onOpenCodeManual={() => setIsCodeManualOpen(true)} />
+      <LegalHeader
+        onOpenCodeManual={() => setIsCodeManualOpen(true)}
+        activeSection={activeSection}
+        onSectionChange={setActiveSection}
+      />
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div className={activeSection === 'drafting' ? 'space-y-6' : 'hidden'}>
         {/* Harmonization & Compliance Banner */}
-        <div className="bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+        <div
+          className={`rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg border transition-colors duration-200 ${
+            isLight
+              ? 'bg-white border-slate-300 shadow-slate-200/70'
+              : theme === 'amber-crimson'
+              ? 'bg-gradient-to-r from-[#1E1019] via-[#151A27] to-[#151A27] border-[#4A2536]'
+              : 'bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 border-amber-500/30'
+          }`}
+        >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-900/60 border border-amber-500/40 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-amber-300" />
+            <div
+              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors duration-200 ${
+                isLight
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  : theme === 'amber-crimson'
+                  ? 'bg-rose-950/70 border-rose-500/40 text-amber-300'
+                  : 'bg-amber-900/60 border-amber-500/40 text-amber-300'
+              }`}
+            >
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-amber-200">
+                <h2
+                  className={`text-xs font-bold uppercase tracking-wider transition-colors duration-200 ${
+                    isLight
+                      ? 'text-emerald-800'
+                      : theme === 'amber-crimson'
+                      ? 'text-amber-300'
+                      : 'text-amber-200'
+                  }`}
+                >
                   STANDAR YURIDIS TERBARU RI (POST-OMNIBUS HEALTH LAW)
                 </h2>
                 {statutoryFile && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      isLight
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : 'bg-emerald-950 text-emerald-300 border-emerald-500/40'
+                    }`}
+                  >
                     Amandemen Baru Aktif
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-300 mt-0.5">
+              <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
                 Harmonisasi baku <strong>UU No. 17 Tahun 2023</strong> tentang Kesehatan &amp;{' '}
                 <strong>PP No. 28 Tahun 2024</strong> (Peraturan Pelaksana UU Kesehatan) untuk kewenangan daerah.
               </p>
-              <p className="text-[11px] text-amber-400 font-medium mt-1">
+              <p
+                className={`text-[11px] font-medium mt-1 ${
+                  isLight
+                    ? 'text-emerald-700'
+                    : theme === 'amber-crimson'
+                    ? 'text-rose-300'
+                    : 'text-amber-400'
+                }`}
+              >
                 Baseline: UU No. 17/2023 &amp; PP No. 28/2024. Upload a new PDF below to override with a newer law dynamically.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-400 font-mono bg-slate-950/70 px-3 py-1.5 rounded-lg border border-slate-800 shrink-0">
+          <div
+            className={`flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-lg border shrink-0 transition-colors duration-200 ${
+              isLight
+                ? 'bg-slate-100 border-slate-300 text-slate-600'
+                : theme === 'amber-crimson'
+                ? 'bg-[#0D121F] border-[#3B2836] text-slate-400'
+                : 'bg-slate-950/70 border-slate-800 text-slate-400'
+            }`}
+          >
             <span>Model:</span>
-            <span className="text-cyan-400 font-bold">{currentModel}</span>
+            <span
+              className={`font-bold ${
+                isLight
+                  ? 'text-emerald-700'
+                  : theme === 'amber-crimson'
+                  ? 'text-amber-300'
+                  : 'text-cyan-400'
+              }`}
+            >
+              {currentModel}
+            </span>
           </div>
         </div>
 
@@ -173,14 +246,22 @@ export default function App() {
 
         {/* Error Notification if any */}
         {errorMsg && (
-          <div className="p-4 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-xs flex items-center justify-between gap-3">
+          <div
+            className={`p-4 rounded-xl border text-xs flex items-center justify-between gap-3 transition-colors duration-200 ${
+              isLight
+                ? 'bg-red-50 border-red-300 text-red-900'
+                : 'bg-red-950/60 border-red-500/50 text-red-200'
+            }`}
+          >
             <div className="flex items-center gap-2">
-              <Info className="w-4 h-4 text-red-400 shrink-0" />
+              <Info className={`w-4 h-4 shrink-0 ${isLight ? 'text-red-600' : 'text-red-400'}`} />
               <span>{errorMsg}</span>
             </div>
             <button
               onClick={() => setErrorMsg(null)}
-              className="text-red-300 hover:text-white font-bold underline cursor-pointer"
+              className={`font-bold underline cursor-pointer ${
+                isLight ? 'text-red-700 hover:text-red-950' : 'text-red-300 hover:text-white'
+              }`}
             >
               Tutup
             </button>
@@ -216,44 +297,85 @@ export default function App() {
         </section>
 
         {/* Feature Highlights & Legal Methodology Footer */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-800/80 text-xs">
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
-            <div className="flex items-center gap-2 font-bold text-slate-200">
-              <FileText className="w-4 h-4 text-cyan-400" />
+        <section
+          className={`grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t text-xs transition-colors duration-200 ${
+            isLight ? 'border-slate-300' : theme === 'amber-crimson' ? 'border-[#3B2836]' : 'border-slate-800/80'
+          }`}
+        >
+          <div
+            className={`p-4 rounded-xl border space-y-1.5 transition-colors duration-200 ${
+              isLight
+                ? 'bg-white border-slate-300 shadow-xs'
+                : theme === 'amber-crimson'
+                ? 'bg-[#151A27] border-[#3B2836]'
+                : 'bg-slate-900/60 border-slate-800'
+            }`}
+          >
+            <div className={`flex items-center gap-2 font-bold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+              <FileText className={`w-4 h-4 ${isLight ? 'text-emerald-700' : theme === 'amber-crimson' ? 'text-rose-400' : 'text-cyan-400'}`} />
               <span>Paket 1: Naskah Akademik</span>
             </div>
-            <p className="text-slate-400 leading-relaxed text-[11px]">
+            <p className={`leading-relaxed text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
               Kajian filosofis, sosiologis berbasis ekstraksi data empiris riil dari file referensi,
               serta evaluasi yuridis vertikal-horizontal UU 17/2023 &amp; PP 28/2024.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
-            <div className="flex items-center gap-2 font-bold text-slate-200">
-              <Scale className="w-4 h-4 text-emerald-400" />
+          <div
+            className={`p-4 rounded-xl border space-y-1.5 transition-colors duration-200 ${
+              isLight
+                ? 'bg-white border-slate-300 shadow-xs'
+                : theme === 'amber-crimson'
+                ? 'bg-[#151A27] border-[#3B2836]'
+                : 'bg-slate-900/60 border-slate-800'
+            }`}
+          >
+            <div className={`flex items-center gap-2 font-bold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+              <Scale className={`w-4 h-4 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`} />
               <span>Paket 2: Draft Konsep JDIH</span>
             </div>
-            <p className="text-slate-400 leading-relaxed text-[11px]">
+            <p className={`leading-relaxed text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
               Format baku Perda/Perbup resmi sesuai UU 12/2011 jo. UU 13/2022: Judul, Menimbang, Mengingat,
               Diktum, Batang Tubuh (Bab, Pasal, Ayat) siap undangkan.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
-            <div className="flex items-center gap-2 font-bold text-slate-200">
-              <CheckCircle2 className="w-4 h-4 text-amber-400" />
+          <div
+            className={`p-4 rounded-xl border space-y-1.5 transition-colors duration-200 ${
+              isLight
+                ? 'bg-white border-slate-300 shadow-xs'
+                : theme === 'amber-crimson'
+                ? 'bg-[#151A27] border-[#3B2836]'
+                : 'bg-slate-900/60 border-slate-800'
+            }`}
+          >
+            <div className={`flex items-center gap-2 font-bold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+              <CheckCircle2 className={`w-4 h-4 ${isLight ? 'text-emerald-700' : 'text-amber-400'}`} />
               <span>Paket 3: Penjelasan Akademis</span>
             </div>
-            <p className="text-slate-400 leading-relaxed text-[11px]">
+            <p className={`leading-relaxed text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
               Penjelasan rigid pasal demi pasal secara operasional dan klinis guna mencegah multitafsir
               atau ambiguitas tenaga medis di puskesmas, klinik, dan RSUD.
             </p>
           </div>
         </section>
+        </div>
+
+        <div className={activeSection === 'analyzer' ? '' : 'hidden'}>
+          <LegislativeDraftAnalyzer />
+        </div>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-800/80 bg-slate-950 py-5 text-center text-xs text-slate-500">
+      <footer
+        className={`border-t py-5 text-center text-xs transition-colors duration-200 ${
+          isLight
+            ? 'border-slate-300 bg-slate-100 text-slate-600'
+            : theme === 'amber-crimson'
+            ? 'border-[#3B2836] bg-[#080C14] text-slate-400'
+            : 'border-slate-800/80 bg-slate-950 text-slate-500'
+        }`}
+      >
         <p>
           ADHI LEGAL DRAFTING SYSTEM &copy; {new Date().getFullYear()} • Dirancang untuk Penguatan Regulasi Sektor Kesehatan Daerah Indonesia.
         </p>

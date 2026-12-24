@@ -22,6 +22,7 @@ import { DocumentTab, ParsedLegalBundle, ReferenceFileInfo, VisualTheme } from '
 import { exportToPdf, exportToDocx } from '../utils/documentExporter';
 import { SideBySideCompareView } from './SideBySideCompareView';
 import { ComplianceChecklist } from './ComplianceChecklist';
+import { useAppTheme } from '../context/ThemeContext';
 
 export type WorkspaceViewMode = 'document' | 'comparison';
 
@@ -51,34 +52,9 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [exportSuccessMsg, setExportSuccessMsg] = useState<string | null>(null);
 
-  // Dynamic Theme Formatting Engine State
-  const [activeTheme, setActiveTheme] = useState<VisualTheme>(() => {
-    const suggested = bundle.themeMetadata?.suggested_theme;
-    if (
-      suggested === 'light-judicial' ||
-      suggested === 'crimson-alert' ||
-      suggested === 'dark-emerald'
-    ) {
-      return suggested as VisualTheme;
-    }
-    return 'default-dark';
-  });
+  // Global Theme Integration
+  const { theme: activeTheme, setTheme: setActiveTheme, isLight } = useAppTheme();
 
-  // Sync with bundle theme metadata if suggested
-  useEffect(() => {
-    if (bundle.themeMetadata?.suggested_theme) {
-      const suggested = bundle.themeMetadata.suggested_theme;
-      if (
-        suggested === 'light-judicial' ||
-        suggested === 'crimson-alert' ||
-        suggested === 'dark-emerald'
-      ) {
-        setActiveTheme(suggested as VisualTheme);
-      } else if (suggested === 'default-dark') {
-        setActiveTheme('default-dark');
-      }
-    }
-  }, [bundle.themeMetadata]);
 
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
@@ -242,20 +218,47 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
 
   if (isLoading) {
     return (
-      <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-12 text-center shadow-xl">
+      <div
+        className={`rounded-2xl border p-12 text-center shadow-xl transition-colors duration-200 ${
+          isLight
+            ? 'bg-white border-slate-300 text-slate-900'
+            : activeTheme === 'amber-crimson'
+            ? 'bg-[#151A27] border-[#3B2836] text-slate-100'
+            : 'bg-slate-900/90 border-slate-800 text-slate-100'
+        }`}
+      >
         <div className="max-w-md mx-auto space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-amber-950/60 border border-amber-500/40 flex items-center justify-center mx-auto animate-pulse">
-            <Scale className="w-8 h-8 text-amber-400" />
+          <div
+            className={`w-16 h-16 rounded-2xl border flex items-center justify-center mx-auto animate-pulse ${
+              isLight
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                : activeTheme === 'amber-crimson'
+                ? 'bg-rose-950/60 border-rose-500/40 text-amber-400'
+                : 'bg-amber-950/60 border-amber-500/40 text-amber-400'
+            }`}
+          >
+            <Scale className="w-8 h-8" />
           </div>
-          <h3 className="text-base font-bold text-slate-100" style={{ fontFamily: "'Cinzel', serif" }}>
+          <h3
+            className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-slate-100'}`}
+            style={{ fontFamily: "'Cinzel', serif" }}
+          >
             MENGONSTRUKSI THREE-IN-ONE LEGAL BUNDLE
           </h3>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
             Menjalankan analisis yuridis normatif, mengekstrak data empiris referensi,
             dan memformulasi norma JDIH resmi sesuai UU No. 17/2023 & PP No. 28/2024.
           </p>
-          <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-amber-500 to-cyan-500 animate-pulse w-3/4 rounded-full" />
+          <div className={`w-full h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-slate-800'}`}>
+            <div
+              className={`h-full animate-pulse w-3/4 rounded-full ${
+                isLight
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-500'
+                  : activeTheme === 'amber-crimson'
+                  ? 'bg-gradient-to-r from-rose-600 to-amber-500'
+                  : 'bg-gradient-to-r from-amber-500 to-cyan-500'
+              }`}
+            />
           </div>
         </div>
       </div>
@@ -264,15 +267,29 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
 
   if (!bundle.raw) {
     return (
-      <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-12 text-center shadow-xl">
+      <div
+        className={`rounded-2xl border p-12 text-center shadow-xl transition-colors duration-200 ${
+          isLight
+            ? 'bg-white border-slate-300 text-slate-900'
+            : activeTheme === 'amber-crimson'
+            ? 'bg-[#151A27] border-[#3B2836] text-slate-100'
+            : 'bg-slate-900/90 border-slate-800 text-slate-100'
+        }`}
+      >
         <div className="max-w-md mx-auto space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center mx-auto text-slate-400">
+          <div
+            className={`w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto ${
+              isLight
+                ? 'bg-slate-100 border-slate-300 text-slate-600'
+                : 'bg-slate-800/80 border-slate-700 text-slate-400'
+            }`}
+          >
             <Scroll className="w-7 h-7" />
           </div>
-          <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wide">
+          <h3 className={`text-sm font-bold uppercase tracking-wide ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
             Workspace Legal Drafting Siap
           </h3>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
             Masukkan instruksi rancangan regulasi (misal: Pemeriksaan Kesehatan Gratis di Kabupaten Badung)
             dan unggah file referensi empiris pada panel di atas, lalu klik <strong>Formulasikan Regulasi</strong>.
           </p>
@@ -283,27 +300,69 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
 
   return (
     <div
-      className={`bg-slate-900/95 rounded-2xl border border-slate-800 shadow-2xl flex flex-col transition-all ${
-        isFullscreen ? 'fixed inset-4 z-50 overflow-hidden' : ''
-      }`}
+      className={`rounded-2xl border shadow-2xl flex flex-col transition-colors duration-200 ${
+        isLight
+          ? 'bg-white border-slate-300 text-slate-900 shadow-slate-200/80'
+          : activeTheme === 'amber-crimson'
+          ? 'bg-[#151A27] border-[#3B2836] text-slate-100'
+          : 'bg-slate-900/95 border-slate-800 text-slate-100'
+      } ${isFullscreen ? 'fixed inset-4 z-50 overflow-hidden' : ''}`}
     >
       {/* Workspace Header & Tab Selector */}
-      <div className="border-b border-slate-800 p-3 sm:p-4 flex flex-col gap-3 bg-slate-950/60 rounded-t-2xl">
+      <div
+        className={`border-b p-3 sm:p-4 flex flex-col gap-3 rounded-t-2xl transition-colors duration-200 ${
+          isLight
+            ? 'border-slate-300 bg-slate-50/90'
+            : activeTheme === 'amber-crimson'
+            ? 'border-[#3B2836] bg-[#0D121F]/90'
+            : 'border-slate-800 bg-slate-950/60'
+        }`}
+      >
         {/* Top Bar: View Mode Switcher & Global Actions */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+        <div
+          className={`flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b pb-3 ${
+            isLight ? 'border-slate-200' : activeTheme === 'amber-crimson' ? 'border-[#3B2836]' : 'border-slate-800/80'
+          }`}
+        >
           {/* View Mode Toggle */}
-          <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 self-start">
+          <div
+            className={`flex items-center gap-1.5 p-1 rounded-xl border self-start flex-wrap transition-colors duration-200 ${
+              isLight
+                ? 'bg-slate-100 border-slate-300'
+                : activeTheme === 'amber-crimson'
+                ? 'bg-[#0B0F19] border-[#3B2836]'
+                : 'bg-slate-900 border-slate-800'
+            }`}
+          >
             <button
               onClick={() => setViewMode('comparison')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'comparison'
-                  ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-md shadow-amber-950/60'
+                  ? isLight
+                    ? 'bg-emerald-700 text-white shadow-sm'
+                    : activeTheme === 'amber-crimson'
+                    ? 'bg-gradient-to-r from-rose-600 to-rose-700 text-white shadow-md shadow-rose-950/60'
+                    : 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white shadow-md shadow-emerald-950/60'
+                  : isLight
+                  ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
               <Columns className="w-3.5 h-3.5" />
               <span>Komparasi Berdampingan (Prompt vs Draft)</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-500/30">
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded border ${
+                  viewMode === 'comparison'
+                    ? isLight
+                      ? 'bg-emerald-800 text-emerald-100 border-emerald-500/40'
+                      : activeTheme === 'amber-crimson'
+                      ? 'bg-rose-950 text-amber-300 border-amber-400/40'
+                      : 'bg-emerald-950 text-emerald-200 border-emerald-400/30'
+                    : isLight
+                    ? 'bg-slate-200 text-slate-700 border-slate-300'
+                    : 'bg-slate-800 text-slate-300 border-slate-700'
+                }`}
+              >
                 Review
               </span>
             </button>
@@ -312,7 +371,13 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
               onClick={() => setViewMode('document')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'document'
-                  ? 'bg-slate-800 text-amber-300 border border-amber-500/30 shadow-md'
+                  ? isLight
+                    ? 'bg-white text-emerald-800 border border-emerald-500/50 shadow-sm'
+                    : activeTheme === 'amber-crimson'
+                    ? 'bg-[#1D1220] text-amber-300 border border-rose-500/40 shadow-md'
+                    : 'bg-slate-800 text-amber-300 border border-amber-500/30 shadow-md'
+                  : isLight
+                  ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
@@ -325,12 +390,22 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
               onClick={() => setShowComplianceChecklist(!showComplianceChecklist)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 showComplianceChecklist
-                  ? 'bg-amber-950/80 text-amber-300 border border-amber-500/40 shadow-sm'
+                  ? isLight
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-400 shadow-xs'
+                    : activeTheme === 'amber-crimson'
+                    ? 'bg-rose-950/70 text-amber-300 border border-rose-500/40 shadow-sm'
+                    : 'bg-amber-950/80 text-amber-300 border border-amber-500/40 shadow-sm'
+                  : isLight
+                  ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
               title="Periksa Kepatuhan Regulasi terhadap Standar JDIH (UU 12/2011 jo UU 13/2022)"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+              <ShieldCheck
+                className={`w-3.5 h-3.5 ${
+                  isLight ? 'text-emerald-700' : activeTheme === 'amber-crimson' ? 'text-amber-300' : 'text-amber-400'
+                }`}
+              />
               <span>Checklist Kepatuhan JDIH</span>
             </button>
           </div>
@@ -497,9 +572,17 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
             </div>
 
             {/* Dynamic Theme Engine Selector */}
-            <div className="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-              <span className="text-[10px] font-bold text-slate-400 pl-2 pr-1 flex items-center gap-1">
-                <Palette className="w-3.5 h-3.5 text-amber-400" />
+            <div
+              className={`flex items-center gap-1 p-1 rounded-xl border transition-colors duration-200 ${
+                isLight
+                  ? 'bg-slate-100 border-slate-300'
+                  : activeTheme === 'amber-crimson'
+                  ? 'bg-[#0B0F19] border-[#3B2836]'
+                  : 'bg-slate-900/90 border-slate-800'
+              }`}
+            >
+              <span className={`text-[10px] font-bold pl-2 pr-1 flex items-center gap-1 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                <Palette className={`w-3.5 h-3.5 ${isLight ? 'text-emerald-600' : activeTheme === 'amber-crimson' ? 'text-rose-400' : 'text-amber-400'}`} />
                 <span className="hidden xl:inline">Tema:</span>
               </span>
               <button
@@ -508,9 +591,11 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
                 className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
                   activeTheme === 'default-dark'
                     ? 'bg-slate-800 text-amber-300 border border-amber-500/40 shadow-sm'
+                    : isLight
+                    ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                 }`}
-                title="Default Dark: Header putih tajam, latar slate gelap, & legal anchor gold"
+                title="Default Dark (Yurispidana Dark)"
               >
                 <span>🌙</span>
                 <span className="hidden sm:inline">Dark</span>
@@ -521,50 +606,42 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
                 onClick={() => setActiveTheme('light-judicial')}
                 className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
                   activeTheme === 'light-judicial'
-                    ? 'bg-white text-slate-900 border border-slate-300 shadow-sm font-bold'
+                    ? 'bg-white text-emerald-800 border border-emerald-500/60 shadow-sm font-bold'
+                    : isLight
+                    ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                 }`}
-                title="Light Judicial: Format resmi persidangan, putih bersih, teks hitam/navy, siap cetak"
+                title="Light Judicial (Bright Emerald)"
               >
                 <span>📜</span>
                 <span className="hidden sm:inline">Judicial</span>
               </button>
 
               <button
-                id="theme-btn-crimson-alert"
-                onClick={() => setActiveTheme('crimson-alert')}
+                id="theme-btn-amber-crimson"
+                onClick={() => setActiveTheme('amber-crimson')}
                 className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
-                  activeTheme === 'crimson-alert'
-                    ? 'bg-rose-950 text-rose-300 border border-rose-500/50 shadow-sm'
+                  activeTheme === 'amber-crimson'
+                    ? 'bg-rose-950 text-amber-300 border border-rose-500/50 shadow-sm'
+                    : isLight
+                    ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                 }`}
-                title="Crimson Alert: Mode peringatan sanksi delik pidana & pelanggaran faskes"
+                title="Amber-Crimson Dark: Delik & Sanksi Hukum"
               >
                 <span>🚨</span>
                 <span className="hidden sm:inline">Crimson</span>
               </button>
-
-              {bundle.themeMetadata?.suggested_theme === 'dark-emerald' && (
-                <button
-                  id="theme-btn-dark-emerald"
-                  onClick={() => setActiveTheme('dark-emerald')}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
-                    activeTheme === 'dark-emerald'
-                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                  }`}
-                  title="Dark Emerald: Rekomendasi AI Sektor Kesehatan Kab. Badung"
-                >
-                  <span>🌿</span>
-                  <span className="hidden sm:inline">Badung Sehat</span>
-                </button>
-              )}
             </div>
 
             {/* Print Button */}
             <button
               onClick={handlePrint}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-colors cursor-pointer ${
+                isLight
+                  ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+              }`}
               title="Cetak Naskah"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -574,7 +651,11 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
             {/* Fullscreen Toggle */}
             <button
               onClick={() => setIsFullscreen(!isFullscreen)}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs transition-colors cursor-pointer"
+              className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                isLight
+                  ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+              }`}
               title={isFullscreen ? 'Kecilkan' : 'Perbesar layar penuh'}
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -662,14 +743,22 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari pasal / norma..."
-                  className="bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 w-full sm:w-36 focus:w-48 transition-all"
+                  className={`rounded-lg pl-8 pr-2.5 py-1.5 text-xs w-full sm:w-36 focus:w-48 transition-all border ${
+                    isLight
+                      ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-emerald-600'
+                      : 'bg-slate-900 border-slate-700 focus:border-cyan-500 text-slate-200 placeholder-slate-500'
+                  }`}
                 />
               </div>
 
               {/* Copy Button */}
               <button
                 onClick={handleCopy}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  isLight
+                    ? 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                }`}
                 title="Salin Markdown naskah ke clipboard"
               >
                 {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
@@ -746,10 +835,8 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
             className={`max-w-4xl mx-auto rounded-xl p-8 sm:p-12 shadow-2xl transition-colors duration-200 ${
               activeTheme === 'light-judicial'
                 ? 'bg-white border border-slate-300 text-slate-900 shadow-xl'
-                : activeTheme === 'crimson-alert'
-                ? 'bg-[#0f0507] border border-red-900/60 text-rose-100 shadow-2xl shadow-red-950/40'
-                : activeTheme === 'dark-emerald'
-                ? 'bg-[#031513] border border-emerald-900/60 text-slate-200 shadow-2xl shadow-emerald-950/40'
+                : activeTheme === 'amber-crimson'
+                ? 'bg-[#0b0f19] border border-rose-900/60 text-rose-50 shadow-2xl shadow-rose-950/40'
                 : 'bg-slate-950 border border-slate-800/80 text-slate-200 shadow-2xl'
             }`}
           >
@@ -758,32 +845,26 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
               className={`text-center pb-6 mb-8 border-b ${
                 activeTheme === 'light-judicial'
                   ? 'border-slate-300'
-                  : activeTheme === 'crimson-alert'
-                  ? 'border-red-900/60'
-                  : activeTheme === 'dark-emerald'
-                  ? 'border-emerald-900/60'
+                  : activeTheme === 'amber-crimson'
+                  ? 'border-rose-900/60'
                   : 'border-slate-800'
               }`}
             >
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2.5 ${
                   activeTheme === 'light-judicial'
-                    ? 'bg-slate-100 border border-slate-400'
-                    : activeTheme === 'crimson-alert'
-                    ? 'bg-red-950/80 border border-red-500/50'
-                    : activeTheme === 'dark-emerald'
-                    ? 'bg-emerald-950/80 border border-emerald-500/50'
+                    ? 'bg-emerald-50 border border-emerald-400'
+                    : activeTheme === 'amber-crimson'
+                    ? 'bg-rose-950/80 border border-rose-500/50'
                     : 'bg-amber-950/60 border border-amber-500/40'
                 }`}
               >
                 <Scale
                   className={`w-5 h-5 ${
                     activeTheme === 'light-judicial'
-                      ? 'text-slate-800'
-                      : activeTheme === 'crimson-alert'
-                      ? 'text-red-400'
-                      : activeTheme === 'dark-emerald'
-                      ? 'text-emerald-400'
+                      ? 'text-emerald-800'
+                      : activeTheme === 'amber-crimson'
+                      ? 'text-rose-400'
                       : 'text-amber-300'
                   }`}
                 />
@@ -799,11 +880,9 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
               <p
                 className={`text-xs font-semibold tracking-wider uppercase mt-0.5 ${
                   activeTheme === 'light-judicial'
-                    ? 'text-blue-900'
-                    : activeTheme === 'crimson-alert'
-                    ? 'text-red-400'
-                    : activeTheme === 'dark-emerald'
-                    ? 'text-emerald-400'
+                    ? 'text-emerald-800'
+                    : activeTheme === 'amber-crimson'
+                    ? 'text-amber-400'
                     : 'text-amber-400'
                 }`}
               >
@@ -832,8 +911,8 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
               className={`mt-12 pt-6 border-t flex flex-col sm:flex-row items-center justify-between text-[11px] font-sans gap-2 ${
                 activeTheme === 'light-judicial'
                   ? 'border-slate-300 text-slate-600'
-                  : activeTheme === 'crimson-alert'
-                  ? 'border-red-950 text-red-400/80'
+                  : activeTheme === 'amber-crimson'
+                  ? 'border-rose-950 text-rose-300/80'
                   : 'border-slate-800/80 text-slate-500'
               }`}
             >
