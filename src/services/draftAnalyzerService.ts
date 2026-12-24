@@ -308,13 +308,67 @@ function extractTableDataRows(markdown: string, expectedCols: number): string[] 
 }
 
 /**
- * Mengambil blok kutipan Usulan Redaksi dari sebuah tahap pembukaan
+ * Mengambil blok kutipan Usulan Redaksi beserta seluruh baris lanjutannya (a., b., c., 1., 2., dst.)
+ * agar kotak "Usulan Redaksi Final Struktur Pembukaan" tidak pernah terpotong menjadi kosong.
  */
-function extractBlockquotes(markdown: string): string[] {
-  return (markdown || '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith('>'));
+function extractOpeningProposalBlocks(markdown: string): string[] {
+  const lines = (markdown || '').split('\n');
+  const blocks: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+    if (/^>\s*\*{0,2}Usulan\b/i.test(trimmed)) {
+      const blockLines: string[] = [trimmed.startsWith('>') ? trimmed : `> ${trimmed}`];
+      let j = i + 1;
+
+      while (j < lines.length) {
+        const nextTrimmed = lines[j].trim();
+        if (!nextTrimmed) {
+          // Stop if the next non-empty line starts a new section, table, marker, or another proposal header
+          let k = j + 1;
+          while (k < lines.length && !lines[k].trim()) k++;
+          const peek = k < lines.length ? lines[k].trim() : '';
+          if (
+            !peek ||
+            peek.startsWith('|') ||
+            peek.startsWith('#') ||
+            peek.startsWith('[[STAGE') ||
+            peek.startsWith('===SECTION') ||
+            /^-{3,}$/.test(peek) ||
+            /^>\s*\*{0,2}Usulan\b/i.test(peek)
+          ) {
+            break;
+          }
+          blockLines.push('>');
+          j++;
+          continue;
+        }
+        if (
+          nextTrimmed.startsWith('|') ||
+          nextTrimmed.startsWith('#') ||
+          nextTrimmed.startsWith('[[STAGE') ||
+          nextTrimmed.startsWith('===SECTION') ||
+          /^-{3,}$/.test(nextTrimmed)
+        ) {
+          break;
+        }
+        blockLines.push(nextTrimmed.startsWith('>') ? nextTrimmed : `> ${nextTrimmed}`);
+        j++;
+      }
+
+      blocks.push(blockLines.join('\n'));
+      i = j;
+      continue;
+    }
+
+    if (trimmed.startsWith('>')) {
+      blocks.push(trimmed);
+    }
+    i++;
+  }
+
+  return blocks;
 }
 
 export function composeFullAuditReport(params: {
@@ -389,7 +443,7 @@ export function composeFullAuditReport(params: {
       const compact = st.markdown.replace(/\n+/g, ' ').replace(/\|/g, '/').trim().slice(0, 600);
       openingRows.push(`| **${st.shortTitle.toUpperCase()}** | Merujuk draf | ${compact} | Lihat usulan redaksi |`);
     }
-    openingProposals.push(...extractBlockquotes(st.markdown));
+    openingProposals.push(...extractOpeningProposalBlocks(st.markdown));
   }
 
   const sectionIITable =
@@ -404,13 +458,21 @@ export function composeFullAuditReport(params: {
   const sectionIIProposalsBlock =
     openingProposals.length > 0
       ? `\n\n### Usulan Redaksi Final Struktur Pembukaan\n\n${openingProposals.join('\n\n')}`
+      : openingRows.length > 0
+      ? `\n\n### Usulan Redaksi Final Struktur Pembukaan\n\n> *Gunakan kolom **Saran Perbaikan Redaksi** pada tabel di atas sebagai rumusan final Judul, Konsiderans Menimbang, dan Dasar Hukum Mengingat.*`
       : '';
 
   // 3. Stage 5: 5-column article/diktum matrix for Section III
+  const isSK = legalProductType === 'SK';
+  const sectionIIITitle = isSK
+    ? '## III. MATRIKS BEDAH & KRITIK DIKTUM DEMI DIKTUM'
+    : '## III. MATRIKS BEDAH & KRITIK PASAL DEMI PASAL';
   const bodyStage = stages.find((s) => s.id === 'batang_tubuh');
   const sectionIIIMarkdown = bodyStage?.markdown?.trim()
     ? bodyStage.markdown.trim()
-    : '> *Menunggu proses bedah pasal demi pasal / diktum demi diktum (Tahap 5)...*';
+    : isSK
+    ? '> *Menunggu proses bedah diktum demi diktum (Tahap 5)...*'
+    : '> *Menunggu proses bedah pasal demi pasal (Tahap 5)...*';
 
   // 4. Stage 6: 5-column Lampiran audit matrix for Section IV
   const lampiranStage = stages.find((s) => s.id === 'lampiran');
@@ -442,7 +504,7 @@ ${sectionIITable}${sectionIIProposalsBlock}
 
 ---
 
-## III. MATRIKS BEDAH & KRITIK PASAL DEMI PASAL (ATAU DIKTUM DEMI DIKTUM)
+${sectionIIITitle}
 
 ${sectionIIIMarkdown}
 

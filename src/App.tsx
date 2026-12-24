@@ -10,8 +10,23 @@ import { StatutoryUploadCard } from './components/StatutoryUploadCard';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { CodeManualModal } from './components/CodeManualModal';
 import { LegislativeDraftAnalyzer } from './components/analyzer/LegislativeDraftAnalyzer';
-import { ReferenceFileInfo, ParsedLegalBundle, DocumentTypeValue, AppNavSection } from './types';
+import { LegalOpinionWorkspace } from './components/legal-opinion/LegalOpinionWorkspace';
+import { TelaahanStafWorkspace } from './components/telaahan-staf/TelaahanStafWorkspace';
+import { PustakaRegulasiWorkspace } from './components/pustaka-regulasi/PustakaRegulasiWorkspace';
+import {
+  ReferenceFileInfo,
+  ParsedLegalBundle,
+  DocumentTypeValue,
+  AppNavSection,
+  PustakaBridgePayload,
+  PustakaBridgeTarget,
+  PustakaRegulationItem,
+} from './types';
 import { requestLegalDraft, parseLegalBundle } from './services/legalDraftService';
+import {
+  buildRegulationReferenceText,
+  sanitizeReferenceFileName,
+} from './services/pustakaRegulasiService';
 import { SAMPLE_LEGAL_PROMPTS } from './data/sampleLegalPrompts';
 import { ShieldCheck, Info, Scale, CheckCircle2, FileText } from 'lucide-react';
 import { BENCHMARK_BADUNG_LEGAL_BUNDLE } from './data/benchmarkLegalBundle';
@@ -33,6 +48,58 @@ export default function App() {
   const [isCodeManualOpen, setIsCodeManualOpen] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentModel, setCurrentModel] = useState<string>('ADHI Legislative Engine (Standar Emas JDIH)');
+  const [analyzerBridge, setAnalyzerBridge] = useState<PustakaBridgePayload | null>(null);
+  const [opinionBridge, setOpinionBridge] = useState<PustakaBridgePayload | null>(null);
+  const [telaahanBridge, setTelaahanBridge] = useState<PustakaBridgePayload | null>(null);
+
+  const handleSendRegulationAsReference = (
+    target: PustakaBridgeTarget,
+    regulation: PustakaRegulationItem
+  ) => {
+    const formattedText = buildRegulationReferenceText(regulation);
+    const formattedFileName = sanitizeReferenceFileName(regulation.jenisNomorTahun);
+    const payload: PustakaBridgePayload = {
+      nonce: Date.now(),
+      regulation,
+      formattedFileName,
+      formattedText,
+    };
+
+    if (target === 'drafting') {
+      const encodedBase64 = `data:text/plain;base64,${btoa(
+        unescape(encodeURIComponent(formattedText))
+      )}`;
+      setStatutoryFile({
+        name: formattedFileName,
+        size: new Blob([formattedText]).size,
+        type: 'text/plain',
+        base64: encodedBase64,
+        rawTextPreview: formattedText,
+      });
+      setStatutoryFileUrl(null);
+      setActiveSection('drafting');
+      setTimeout(() => {
+        const el = document.getElementById('statutory-override-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+      return;
+    }
+
+    if (target === 'analyzer') {
+      setAnalyzerBridge(payload);
+      setActiveSection('analyzer');
+      return;
+    }
+
+    if (target === 'legal-opinion') {
+      setOpinionBridge(payload);
+      setActiveSection('legal-opinion');
+      return;
+    }
+
+    setTelaahanBridge(payload);
+    setActiveSection('telaahan-staf');
+  };
 
   // Inisialisasi awal dengan data empiris Kabupaten Badung agar aplikasi langsung siap dicoba
   useEffect(() => {
@@ -144,7 +211,13 @@ export default function App() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main
+        className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 transition-all duration-200 ${
+          activeSection === 'legal-opinion' || activeSection === 'telaahan-staf'
+            ? 'max-w-[1600px]'
+            : 'max-w-7xl'
+        }`}
+      >
         <div className={activeSection === 'drafting' ? 'space-y-6' : 'hidden'}>
         {/* Harmonization & Compliance Banner */}
         <div
@@ -362,7 +435,19 @@ export default function App() {
         </div>
 
         <div className={activeSection === 'analyzer' ? '' : 'hidden'}>
-          <LegislativeDraftAnalyzer />
+          <LegislativeDraftAnalyzer incomingReference={analyzerBridge} />
+        </div>
+
+        <div className={activeSection === 'legal-opinion' ? '' : 'hidden'}>
+          <LegalOpinionWorkspace incomingAttachment={opinionBridge} />
+        </div>
+
+        <div className={activeSection === 'telaahan-staf' ? '' : 'hidden'}>
+          <TelaahanStafWorkspace incomingAttachment={telaahanBridge} />
+        </div>
+
+        <div className={activeSection === 'pustaka-regulasi' ? '' : 'hidden'}>
+          <PustakaRegulasiWorkspace onSendAsReference={handleSendRegulationAsReference} />
         </div>
       </main>
 

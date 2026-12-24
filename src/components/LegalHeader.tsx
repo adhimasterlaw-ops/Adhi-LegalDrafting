@@ -1,5 +1,5 @@
 import React from 'react';
-import { Scale, ShieldCheck, Cpu, Code2, PenTool, FileSearch } from 'lucide-react';
+import { Scale, ShieldCheck, Cpu, Code2, PenTool, FileSearch, MessageSquareText, ClipboardList, Library } from 'lucide-react';
 import { useAppTheme } from '../context/ThemeContext';
 import { ThemeSelectorDropdown } from './ThemeSelectorDropdown';
 import { AppNavSection } from '../types';
@@ -156,6 +156,27 @@ export const LegalHeader: React.FC<LegalHeaderProps> = ({
                   label: 'Legislative Draft Analyzer',
                   shortLabel: 'Draft Analyzer',
                   icon: FileSearch,
+                  badge: null,
+                },
+                {
+                  id: 'legal-opinion' as AppNavSection,
+                  label: 'Legal Opinion',
+                  shortLabel: 'Legal Opinion',
+                  icon: MessageSquareText,
+                  badge: null,
+                },
+                {
+                  id: 'telaahan-staf' as AppNavSection,
+                  label: 'Telaahan Staf',
+                  shortLabel: 'Telaahan Staf',
+                  icon: ClipboardList,
+                  badge: null,
+                },
+                {
+                  id: 'pustaka-regulasi' as AppNavSection,
+                  label: 'Pustaka Regulasi',
+                  shortLabel: 'Pustaka',
+                  icon: Library,
                   badge: 'BARU',
                 },
               ]

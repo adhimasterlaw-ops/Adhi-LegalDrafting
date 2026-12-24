@@ -507,6 +507,9 @@ html, body {
 
 /* Print styling */
 @media print {
+  @page {
+    margin: 12mm;
+  }
   body {
     background-color: #ffffff !important;
     color: #000000 !important;
@@ -517,6 +520,40 @@ html, body {
   .legal-document-body {
     color: #000000 !important;
     background-color: #ffffff !important;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  .legal-document-body h1,
+  .legal-document-body h2,
+  .legal-document-body h3,
+  .legal-document-body h4 {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  .legal-document-body table {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  .legal-document-body thead {
+    display: table-header-group;
+  }
+  .legal-document-body tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .legal-document-body p,
+  .legal-document-body li,
+  .legal-document-body blockquote {
+    orphans: 3;
+    widows: 3;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .legal-document-body p {
+    margin-bottom: 0.45rem !important;
+    line-height: 1.45 !important;
   }
   .legal-document-body p,
   .legal-document-body h1,
@@ -529,8 +566,14 @@ html, body {
     background-color: #f1f5f9 !important;
     color: #000000 !important;
     border: 1px solid #000000 !important;
+    padding: 0.35rem 0.45rem !important;
+    font-size: 0.72rem !important;
+    line-height: 1.35 !important;
   }
   .legal-document-body table td {
     border: 1px solid #000000 !important;
+    padding: 0.35rem 0.45rem !important;
+    font-size: 0.72rem !important;
+    line-height: 1.35 !important;
   }
 }

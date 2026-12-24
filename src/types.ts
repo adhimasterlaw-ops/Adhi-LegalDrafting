@@ -79,7 +79,12 @@ export interface SamplePrompt {
   sampleDatasetText?: string;
 }
 
-export type AppNavSection = 'drafting' | 'analyzer';
+export type AppNavSection =
+  | 'drafting'
+  | 'analyzer'
+  | 'legal-opinion'
+  | 'telaahan-staf'
+  | 'pustaka-regulasi';
 
 export type AnalyzerLegalProductType = 'Perda' | 'Perkada' | 'SK';
 
@@ -173,3 +178,169 @@ export interface AnalyzeStreamRequest {
   referenceFiles: Array<{ name: string; text: string }>;
   userInstruction: string;
 }
+
+export type LegalOpinionStageId = 'facts' | 'issues' | 'analysis' | 'conclusion';
+
+export type LegalOpinionStageStatus = 'pending' | 'active' | 'completed' | 'error';
+
+export interface LegalOpinionStageItem {
+  id: LegalOpinionStageId;
+  order: number;
+  title: string;
+  shortTitle: string;
+  status: LegalOpinionStageStatus;
+}
+
+export interface LegalOpinionAttachment {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  isImage: boolean;
+  /** Preview data URL untuk thumbnail gambar (.jpg/.png) */
+  previewUrl?: string;
+  /** Teks hasil ekstraksi (.pdf/.docx/.txt) */
+  extractedText?: string;
+  /** Base64 murni (tanpa prefix data:...) untuk lampiran gambar multimodal atau fallback PDF */
+  base64Data?: string;
+  isExtracting?: boolean;
+  extractError?: string;
+}
+
+export interface GroundedSourceItem {
+  title: string;
+  uri: string;
+  domain?: string;
+}
+
+export interface LegalOpinionChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  attachments?: Array<{
+    name: string;
+    size: number;
+    type: string;
+    isImage: boolean;
+    previewUrl?: string;
+  }>;
+  stages?: LegalOpinionStageItem[];
+  hasUpdatedDocument?: boolean;
+  isStreaming?: boolean;
+  modelUsed?: string;
+  groundedSources?: GroundedSourceItem[];
+  groundingMode?: 'google-search' | 'quota-fallback' | 'closed-mode';
+  groundingNotice?: string;
+}
+
+export interface LegalOpinionStreamRequest {
+  query: string;
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  attachments: Array<{
+    name: string;
+    type: string;
+    isImage: boolean;
+    extractedText?: string;
+    base64Data?: string;
+  }>;
+  currentOpinionMarkdown?: string;
+  useWebGrounding?: boolean;
+}
+
+export interface TelaahanStafConfig {
+  kepadaYth: string;
+  dari: string;
+  sifat: string;
+  lampiran: string;
+  tanggal?: string;
+  nomor?: string;
+}
+
+export type TelaahanStafStageId = 'inventory' | 'legal_check' | 'risk_analysis' | 'drafting';
+
+export type TelaahanStafStageStatus = 'pending' | 'active' | 'completed' | 'error';
+
+export interface TelaahanStafStageItem {
+  id: TelaahanStafStageId;
+  order: number;
+  title: string;
+  shortTitle: string;
+  status: TelaahanStafStageStatus;
+}
+
+export interface TelaahanStafChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  attachments?: Array<{
+    name: string;
+    size: number;
+    type: string;
+    isImage: boolean;
+    previewUrl?: string;
+  }>;
+  stages?: TelaahanStafStageItem[];
+  hasUpdatedDocument?: boolean;
+  isStreaming?: boolean;
+  modelUsed?: string;
+  groundedSources?: GroundedSourceItem[];
+  groundingMode?: 'google-search' | 'quota-fallback' | 'closed-mode';
+  groundingNotice?: string;
+}
+
+export interface TelaahanStafStreamRequest {
+  query: string;
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  attachments: Array<{
+    name: string;
+    type: string;
+    isImage: boolean;
+    extractedText?: string;
+    base64Data?: string;
+  }>;
+  config: TelaahanStafConfig;
+  currentDocumentMarkdown?: string;
+  useWebGrounding?: boolean;
+}
+
+export type PustakaCategory =
+  | 'UUD_UU_PERPPU'
+  | 'PP_PERPRES'
+  | 'PERMEN_LEMBAGA'
+  | 'PERDA_PERKADA'
+  | 'PUTUSAN_MA_MK';
+
+export type PustakaStatus = 'Berlaku' | 'Diubah Sebagian' | 'Dicabut';
+
+export interface PustakaRegulationItem {
+  id: string;
+  category: PustakaCategory;
+  jenisNomorTahun: string;
+  judulLengkap: string;
+  status: PustakaStatus;
+  catatanStatus?: string;
+  ringkasanMateri: string;
+  pasalKunci: string[];
+  sumberPortal: string;
+  tautanResmi?: string;
+  fullText?: string;
+  sourceType: 'jdih-search' | 'upload-internal' | 'curated-seed';
+  fileName?: string;
+  lastVerifiedAt?: string;
+  createdAt: string;
+  groundingMode?: 'google-search' | 'quota-fallback';
+  groundingNotice?: string;
+  groundedSources?: GroundedSourceItem[];
+}
+
+export type PustakaBridgeTarget = 'drafting' | 'analyzer' | 'legal-opinion' | 'telaahan-staf';
+
+export interface PustakaBridgePayload {
+  nonce: number;
+  regulation: PustakaRegulationItem;
+  formattedFileName: string;
+  formattedText: string;
+}
+

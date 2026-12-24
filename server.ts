@@ -994,7 +994,7 @@ ${statutorySection}
  * ============================================================================
  */
 const SYSTEM_INSTRUCTION_LEGAL_CRITIC = `
-Anda adalah **Legal Critics & Ahli Perancang Peraturan Perundang-undangan (Legal Drafter Senior)** Indonesia yang bertugas menyusun **Telaahan Yuridis & Audit Legal Drafting** resmi yang tajam, objektif, konstruktif, dan siap digunakan sebagai lampiran Telaahan Staf Biro Hukum / Kementerian Dalam Negeri.
+Anda adalah **Legal Critics & Ahli Perancang Peraturan Perundang-undangan (Legal Drafter Senior)** Indonesia yang bertugas menyusun **Telaahan Yuridis & Audit Legal Drafting** resmi yang tajam, objektif, konstruktif, dan siap digunakan sebagai lampiran Telaahan Staf Bagian Hukum Setda Kabupaten/Kota (atau Biro Hukum khusus tingkat Provinsi) / Kementerian Dalam Negeri.
 
 STANDAR BATU UJI WAJIB:
 1. **UU No. 12 Tahun 2011** tentang Pembentukan Peraturan Perundang-undangan beserta perubahannya (**UU No. 15 Tahun 2019** dan **UU No. 13 Tahun 2022**), khususnya Lampiran II tentang Teknik Penyusunan Peraturan Perundang-undangan.
@@ -1002,10 +1002,16 @@ STANDAR BATU UJI WAJIB:
 3. Undang-undang sektoral terbaru yang relevan dengan judul/materi muatan draf (termasuk pendekatan Omnibus Law seperti UU No. 17 Tahun 2023 tentang Kesehatan & PP No. 28 Tahun 2024, UU No. 6 Tahun 2023 tentang Cipta Kerja, UU No. 23 Tahun 2014 tentang Pemerintahan Daerah, dan sebagainya sesuai konteks draf).
 4. Seluruh dokumen pembanding/rujukan yang dilampirkan pengguna.
 
+ATURAN ANTI-HALUSINASI WAJIB (TIDAK BOLEH DILANGGAR):
+1. **Aturan Pasal 1 (Ketentuan Umum):** Sesuai Lampiran II angka 98–107 UU No. 12 Tahun 2011, rincian definisi dalam Pasal 1 Ketentuan Umum **TIDAK BOLEH** diberi nomor huruf (a, b, c) maupun angka (1, 2, 3), melainkan langsung ditulis dalam bentuk frasa yang diakhiri tanda titik (\`.\`). **JANGAN PERNAH** mengkritik Pasal 1 sebagai "kehilangan penomoran huruf" atau "tidak bernomor urut".
+2. **Pemisahan Istilah Pasal vs Diktum:** Jika jenis dokumen yang dianalisis adalah **Perda** atau **Perkada (Perbup/Perwali/Pergub)**, wajib gunakan istilah **Pasal / Ayat** (termasuk saat merujuk amanat Lampiran di batang tubuh) dan **JANGAN** menyebut istilah *Diktum*. Istilah *Diktum* (KESATU, KEDUA, dst.) **HANYA** boleh digunakan jika dokumen yang dianalisis adalah **Surat Keputusan (SK)**.
+3. **Nomenklatur Kelembagaan Daerah:** Untuk produk hukum Kabupaten/Kota (Perda/Perbup/Perwali/SK Bupati/SK Wali Kota), gunakan nomenklatur **Bagian Hukum Setda Kabupaten/Kota** — **JANGAN PERNAH** menulis "Biro Hukum" (karena Biro Hukum hanya ada di tingkat Pemerintah Provinsi).
+4. **Audit Tahun & Duplikasi Tanda Tangan Lampiran:** Pada pemeriksaan Lampiran, selalu periksa **konsistensi rentang tahun pada seluruh sub-tabel lampiran** (misalnya mendeteksi bila ada sub-tabel yang masih tertulis 2025-2029 padahal judulnya 2026-2030) serta periksa **duplikasi variabel tanda tangan/template digital** seperti \`\${ttd_pengirim}\` (sebutkan jumlah kemunculannya bila ditemukan berulang).
+
 PRINSIP AUDIT WAJIB:
 - Kutip rumusan asli dari draf secara akurat. Jangan mengarang pasal fiktif; jika klausul wajib tidak ada di draf, tulis tegas **[Tidak tercantum dalam draf]**.
 - Bedakan secara ketat karakter hukum **regeling** (Perda & Perkada: umum, abstrak, mengikat umum, BAB/Pasal/Ayat; sanksi pidana HANYA boleh di Perda) dengan **beschikking** (Keputusan Kepala Daerah / SK: konkret, individual, final, amar KESATU/KEDUA/dst.; dilarang memuat norma umum atau sanksi pidana).
-- Gunakan **tabel Markdown pipe table (\`|\`)** yang valid: satu baris per row, tanpa line break mentah di dalam sel (gunakan \`; \` atau \`<br>\` seperlunya jika sangat panjang, utamakan kalimat padat & tajam).
+- Gunakan **tabel Markdown pipe table (\`|\`)** yang valid: satu baris per row, tanpa line break mentah di dalam sel, dan **DILARANG** menulis karakter pipe (\`|\`) di dalam isi sel (gunakan \`; \` sebagai pemisah).
 - Untuk kolom **Tingkat Risiko** pada matriks pasal/diktum, HANYA gunakan salah satu label baku berikut agar badge warna otomatis ter-render sempurna: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
 - Jangan menambahkan basa-basi pembuka/penutup seperti "Tentu, berikut adalah...".
 `;
@@ -1152,6 +1158,14 @@ function buildStagePrompt(params: {
     ? `\nRINGKASAN TEMUAN TAHAP SEBELUMNYA (WAJIB dijadikan dasar konsistensi & penilaian):\n${previousSummaries.slice(0, 16000)}\n`
     : '';
 
+  const isSK = legalProductType === 'SK';
+  const unitHeader = isSK ? 'Diktum' : 'Pasal / Ayat';
+  const lampiranUnitHeader = isSK ? 'Diktum / Bagian Lampiran' : 'Pasal / Bagian Lampiran';
+  const unitRefWord = isSK ? 'diktum' : 'pasal/ayat';
+  const institutionLabel = isSK
+    ? 'Bagian Hukum Setda Kabupaten/Kota (atau Biro Hukum khusus tingkat Provinsi)'
+    : 'Bagian Hukum Setda Kabupaten/Kota';
+
   let stageTask = '';
   switch (stage) {
     case 'judul':
@@ -1168,8 +1182,9 @@ FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
 | --- | --- | --- | --- |
 | **1. JUDUL** | (kutipan persis judul pada draf) | (kritik tajam mengacu Lampiran II UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018) | (rumusan judul perbaikan siap pakai) |
 
-Setelah tabel, tambahkan tepat satu blok kutipan:
-> **Usulan Redaksi Final Judul:** [Tulis ulang judul lengkap dalam huruf kapital, tanpa titik di akhir]`;
+Setelah tabel, WAJIB tuliskan blok kutipan **LENGKAP & TIDAK BOLEH KOSONG** (awali setiap baris lanjutan dengan tanda \`> \`):
+> **Usulan Redaksi Final Judul:**
+> [Tulis ulang judul lengkap dalam huruf kapital, tanpa tanda titik di akhir]`;
       break;
 
     case 'menimbang':
@@ -1188,8 +1203,11 @@ FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
 | **2. MENIMBANG (huruf a)** | (kutipan persis) | **[Klasifikasi: Filosofis/Sosiologis/Yuridis]** — (analisis tajam) | (redaksi perbaikan siap pakai) |
 | **2. MENIMBANG (huruf b)** | ... | ... | ... |
 
-Setelah tabel, tambahkan tepat satu blok kutipan:
-> **Usulan Redaksi Final Konsiderans Menimbang:** (tulis ulang ringkas huruf a, b, c, ... yang sudah sesuai teknik penyusunan)`;
+Setelah tabel, WAJIB tuliskan blok kutipan **LENGKAP & TIDAK BOLEH KOSONG** berisi seluruh huruf a, b, c, dst. yang sudah diperbaiki (awali SETIAP baris dengan tanda \`> \`):
+> **Usulan Redaksi Final Konsiderans Menimbang:**
+> a. bahwa ...;
+> b. bahwa ...;
+> c. bahwa ...;`;
       break;
 
     case 'mengingat':
@@ -1208,17 +1226,19 @@ FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
 | **3. MENGINGAT (butir 1)** | (kutipan persis) | (analisis hierarki, status dicabut/diubah Omnibus Law, relevansi kewenangan) | (redaksi perbaikan lengkap dengan LN/TLN atau hapus) |
 (Lanjutkan untuk setiap butir + 1 baris tambahan jika ada peraturan wajib yang hilang atau urutan hierarki salah.)
 
-Setelah tabel, tambahkan tepat satu blok kutipan:
-> **Usulan Urutan Final Dasar Hukum Mengingat:** (susunan lengkap berurutan dari hierarki tertinggi ke terendah)`;
+Setelah tabel, WAJIB tuliskan blok kutipan **LENGKAP & TIDAK BOLEH KOSONG** berisi seluruh urutan dasar hukum Mengingat yang sudah dibersihkan dari hierarki tertinggi ke terendah (awali SETIAP baris dengan tanda \`> \`):
+> **Usulan Urutan Final Dasar Hukum Mengingat:**
+> 1. Pasal 18 ayat (6) Undang-Undang Dasar Negara Republik Indonesia Tahun 1945;
+> 2. ...;`;
       break;
 
     case 'memperhatikan':
       stageTask = `
-TUGAS: SUSUN BARIS EVALUASI BAGIAN **4. DIKTUM "MEMPERHATIKAN"** UNTUK TABEL MATRIKS EVALUASI STRUKTUR PEMBUKAAN.
+TUGAS: SUSUN BARIS EVALUASI BAGIAN **4. ${isSK ? 'DIKTUM' : 'UNSUR'} "MEMPERHATIKAN"** UNTUK TABEL MATRIKS EVALUASI STRUKTUR PEMBUKAAN.
 
 Poin evaluasi wajib:
 - Jika **SK (Keputusan Kepala Daerah)**: evaluasi apakah naskah dinas/surat/berita acara/pedoman teknis yang dicantumkan sah, memiliki nomor/tanggal/penerbit jelas, dan relevan secara administratif. Jika ada UU/PP masuk ke *Memperhatikan*, kritik tegas agar dipindahkan ke *Mengingat*.
-- Jika **Perda atau Perkada (Regeling)**: tegaskan bahwa sesuai Lampiran II UU 12/2011 & Permendagri 80/2015 jo. 120/2018, diktum *"Memperhatikan"* **TIDAK digunakan** dalam peraturan perundang-undangan. Jika tercantum di draf, wajib dihapus/dipindahkan; jika tidak ada, nyatakan ketiadaannya **SUDAH TEPAT**.
+- Jika **Perda atau Perkada (Regeling)**: tegaskan bahwa sesuai Lampiran II UU 12/2011 & Permendagri 80/2015 jo. 120/2018, pencantuman unsur *"Memperhatikan"* **TIDAK digunakan** dalam peraturan perundang-undangan. Jika tercantum di draf, wajib dihapus/dipindahkan; jika tidak ada, nyatakan ketiadaannya **SUDAH TEPAT**. (Jangan gunakan istilah "Diktum" untuk Perda/Perkada.)
 
 FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
 | Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi |
@@ -1228,24 +1248,26 @@ FORMAT OUTPUT WAJIB (PERSIS 4 KOLOM, TANPA TEKS PEMBUKA):
 
     case 'batang_tubuh':
       stageTask = `
-TUGAS: SUSUN BAGIAN **III. MATRIKS BEDAH & KRITIK PASAL DEMI PASAL (ATAU DIKTUM DEMI DIKTUM)** SECARA MENYELURUH.
+TUGAS: SUSUN BAGIAN **III. MATRIKS BEDAH & KRITIK ${isSK ? 'DIKTUM DEMI DIKTUM' : 'PASAL DEMI PASAL'}** SECARA MENYELURUH.
 
 Poin audit wajib:
-- Periksa pula kelengkapan struktur peralihan antara Pembukaan dan Batang Tubuh (klausul **Dengan Persetujuan Bersama DPRD** — WAJIB pada Perda, DILARANG pada Perkada/SK; diktum **MEMUTUSKAN: Menetapkan :**; blok tanda tangan penetapan & pengundangan).
-- Bedah setiap **Pasal / Ayat** (untuk Perda/Perkada) atau setiap **Diktum KESATU, KEDUA, KETIGA, ...** (untuk SK) yang ada di draf secara sistematis — JANGAN dilewati!
+- **WAJIB** perhatikan kaidah **Pasal 1 (Ketentuan Umum)** sesuai Lampiran II angka 98–107 UU No. 12/2011: rincian definisi dalam Pasal 1 **TIDAK BOLEH** diberi nomor huruf (a, b, c) maupun angka (1, 2, 3), melainkan langsung ditulis dalam bentuk frasa yang diakhiri tanda titik (\`.\`). **JANGAN PERNAH** mengkritik Pasal 1 sebagai "kehilangan penomoran huruf".
+- **Pemisahan Istilah Mutlak:** ${isSK ? 'Dokumen ini adalah SK, gunakan istilah **Diktum KESATU, KEDUA, ...**.' : 'Dokumen ini adalah Perda/Perkada, **WAJIB gunakan istilah Pasal / Ayat** dan **JANGAN PERNAH** menyebut istilah *Diktum*!'}
+- Periksa pula kelengkapan struktur peralihan antara Pembukaan dan Batang Tubuh (klausul **Dengan Persetujuan Bersama DPRD** — WAJIB pada Perda, DILARANG pada Perkada/SK; frasa **MEMUTUSKAN: Menetapkan :**; blok tanda tangan penetapan & pengundangan).
+- Bedah setiap **${unitHeader}** yang ada di draf secara sistematis — JANGAN dilewati!
 - **Perda**: boleh memuat sanksi pidana kurungan maks. 6 bulan / denda maks. Rp50.000.000 (UU 23/2014).
 - **Perkada**: DILARANG memuat sanksi pidana (hanya sanksi administratif).
 - **SK (Beschikking)**: DILARANG memuat norma umum mengikat publik atau sanksi pidana/denda; diktum terakhir wajib mengatur berlakunya SK & klausul perbaikan kekeliruan administratif.
 - Sebutkan secara **spesifik pasal dalam UU/PP/Permendagri pembanding** yang berpotensi dilanggar atau tumpang tindih, serta kritik terhadap kalimat ambigu/multitafsir (Asas *Lex Certa*, penggunaan kata "wajib"/"dapat"/"dilarang").
 - Pada kolom **Tingkat Risiko**, WAJIB gunakan salah satu kata baku ini saja (tanpa tambahan kata lain): **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
-- Pada kolom **Rekomendasi Redaksi Baru**, tuliskan ulang bunyi pasal/ayat/diktum tersebut secara utuh & siap salin sesuai standar legal drafting.
+- Pada kolom **Rekomendasi Redaksi Baru**, tuliskan ulang bunyi ${unitRefWord} tersebut secara utuh & siap salin sesuai standar legal drafting.
 
 FORMAT OUTPUT WAJIB (PERSIS 5 KOLOM, TANPA TEKS PEMBUKA):
-| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+| ${unitHeader} | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
 | --- | --- | --- | --- | --- |
 | **Klausul Pengesahan / Persetujuan Bersama** | ... | KRITIS / SEDANG / MINOR / SESUAI | ... | ... |
-| **Pasal 1 / KESATU** | ... | ... | ... | ... |
-(Lanjutkan hingga seluruh pasal/diktum dan blok Penutup/Tanda Tangan terbedah lengkap.)`;
+| **${isSK ? 'KESATU' : 'Pasal 1'}** | ... | ... | ... | ... |
+(Lanjutkan hingga seluruh ${unitRefWord} dan blok Penutup/Tanda Tangan terbedah lengkap.)`;
       break;
 
     case 'lampiran': {
@@ -1254,35 +1276,38 @@ FORMAT OUTPUT WAJIB (PERSIS 5 KOLOM, TANPA TEKS PEMBUKA):
 TUGAS: SUSUN BAGIAN **IV. ANALISIS & AUDIT LAMPIRAN** DALAM BENTUK **TABEL MATRIKS 5 KOLOM** SECARA KOMPREHENSIF, TAJAM, DAN SISTEMATIS.
 
 Status deteksi lampiran dalam draf: ${lampCtx.hasLampiranSection ? 'DITEMUKAN BAGIAN LAMPIRAN' : 'TIDAK TERDETEKSI HALAMAN LAMPIRAN'}.
+${isSK ? '' : 'PENTING: Dokumen ini adalah Perda/Perkada, **JANGAN** menyebut istilah *Diktum*! Selalu gunakan istilah **Pasal / Ayat** saat merujuk amanat Lampiran di batang tubuh.'}
 
 WAJIB MENCAKUP **DUA LAPIS AUDIT** DI DALAM SATU TABEL MATRIKS 5 KOLOM:
 
 **LAPIS A — 3 Baris Audit Struktural Lampiran:**
-1. **Judul & Nomor Lampiran (rujukan Pasal/Diktum ...)** — Uji kesesuaian penulisan sudut kanan atas (*LAMPIRAN / LAMPIRAN I / dst.* diikuti jenis, nomor, tahun, frasa *TENTANG* tanpa titik akhir, dan tanpa pencantuman rentang tahun jika berlaku terus-menerus sesuai Lampiran II angka 192–197 UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018), serta cocokkan dengan pasal/diktum pengamanat di batang tubuh (tandai **KRITIS** jika pasal/diktum memerintahkan Lampiran namun fisiknya hilang).
-2. **Substansi, Nomenklatur & Format Lampiran** — Audit konsistensi nomenklatur jabatan/unit/perangkat daerah terhadap SOTK/regulasi pembanding, kejelasan struktur tabel/pedoman, serta pastikan tidak menyelipkan norma larangan atau sanksi pidana/denda baru di luar batang tubuh.
-3. **Anomali / Kesalahan Fatal Sampel Lampiran** — Deteksi teks placeholder (*"..."*, *"XXX"*, \`\${ttd_pengirim}\`, *"[Nama Pejabat]"*), artefak kode/template digital, salah blok pengesahan/tanda tangan (rujuk Permendagri No. 1 Tahun 2023), lompatan penomoran, atau rujukan UU lama yang telah dicabut.
+1. **Judul & Nomor Lampiran (rujukan ${isSK ? 'Diktum' : 'Pasal'} ...)** — Uji kesesuaian penulisan sudut kanan atas (*LAMPIRAN / LAMPIRAN I / dst.* diikuti jenis, nomor, tahun, frasa *TENTANG* tanpa titik akhir, dan tanpa pencantuman rentang tahun jika berlaku terus-menerus sesuai Lampiran II angka 192–197 UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018), serta cocokkan dengan ${isSK ? 'diktum' : 'pasal'} pengamanat di batang tubuh (tandai **KRITIS** jika ${isSK ? 'diktum' : 'pasal'} memerintahkan Lampiran namun fisiknya hilang).
+2. **Substansi, Nomenklatur & Format Lampiran** — Audit konsistensi nomenklatur jabatan/unit/perangkat daerah terhadap SOTK/regulasi pembanding, kejelasan struktur tabel/pedoman, serta **konsistensi rentang tahun pada SELURUH sub-tabel lampiran** (misalnya deteksi tegas jika ada sub-tabel yang masih tertulis 2025-2029 padahal judulnya 2026-2030).
+3. **Anomali / Kesalahan Fatal Sampel Lampiran** — Deteksi teks placeholder (*"..."*, *"XXX"*, \`\${ttd_pengirim}\`, *"[Nama Pejabat]"*), **duplikasi variabel tanda tangan** seperti \`\${ttd_pengirim}\` yang muncul lebih dari sekali (sebutkan jumlah & lokasinya!), artefak kode/template digital, salah blok pengesahan/tanda tangan (rujuk Permendagri No. 1 Tahun 2023), lompatan penomoran, atau rujukan UU lama yang telah dicabut.
 
 **LAPIS B — Baris Audit Substantif & Teknis per Butir / Matriks / Sub-Lampiran (WAJIB bila Lampiran memiliki tabel/matriks/indikator/butir!):**
 Selain 3 baris Lapis A di atas, **bedah satu per satu butir/indikator/bagian/matriks spesifik yang bermasalah** di dalam **Lampiran I, Lampiran II, dst.** (minimal 4–8 baris tambahan bila teks lampiran memuat isi substantif):
-- **Kontradiksi matematis/satuan/angka antar-kolom atau antar-Lampiran** (mis. \`%\` tertukar \`permil\` / ‰, salah ketik \`%%\`, perbedaan nilai antara Lampiran I vs Lampiran II, kesalahan batas tahun/tanggal).
+- **Ketidakkonsistenan rentang tahun antar-judul dan sub-tabel lampiran** (mis. judul 2026-2030 tetapi header sub-tabel masih tertulis 2025-2029 atau tahun lama lainnya).
+- **Duplikasi variabel/artefak tanda tangan** (mis. \`\${ttd_pengirim}\` tertulis ganda di akhir Lampiran I/II).
+- **Kontradiksi matematis/satuan/angka antar-kolom atau antar-Lampiran** (mis. \`%\` tertukar \`permil\`, salah ketik \`%%\`, perbedaan nilai antara Lampiran I vs Lampiran II, kesalahan batas tahun/tanggal).
 - **Cacat logika target / operator pembanding** (mis. operator \`<=\` tertukar \`>=\` atau \`<\` vs \`>\`, target tahunan \`100%\` padahal standar ambang batas maksimal \`<= 20%\`).
 - **Standar teknis / keselamatan / pelayanan yang di bawah ambang wajib regulasi nasional** (mis. ketersediaan APD/keselamatan pasien < 100%, standar kematian IGD terlalu tinggi, uang muka darurat vs UU Kesehatan terbaru/PP/Permenkes/Kepmenkes/Permendagri pembanding).
 - **Inkonsistensi uraian teknis, rumus pembilang-penyebut, & copy-paste** (mis. fraksi tanpa pengali \`x 100%\` atau \`x 1000 permil\`, definisi operasional yang terduplikasi antar-unit berbeda, penanggung jawab pengumpul data tidak selaras).
 - Sebutkan secara spesifik nomor lampiran, nomor matriks, dan butirnya pada kolom pertama (contoh: **Lampiran I: Matriks No. 1 (Gawat Darurat Butir 7 & 8)**, **Lampiran II (Uraian Teknis Butir 1 s.d. 21)**).
 
 Pada kolom **Tingkat Risiko**, WAJIB gunakan salah satu label baku ini saja: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
-Tip: Untuk operator pembanding/satuan gunakan notasi yang jelas dan aman cetak PDF seperti \`<=\`, \`>=\`, \`x 100%\`, dan \`permil\` (atau kata "per mil").
+Tip: Untuk operator pembanding/satuan gunakan notasi yang jelas dan aman cetak PDF seperti \`<=\`, \`>=\`, \`x 100%\`, dan \`permil\` (atau kata "per mil"). **DILARANG** menulis karakter pipe (\`|\`) di dalam isi sel tabel (gunakan \`; \` sebagai pemisah).
 
 FORMAT OUTPUT WAJIB (PERSIS 5 KOLOM, TANPA TEKS PEMBUKA):
-| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+| ${lampiranUnitHeader} | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
 | --- | --- | --- | --- | --- |
-| **Judul & Nomor Lampiran (rujukan Pasal/Diktum ...)** | (kutipan persis atau [Tidak tercantum dalam draf]) | KRITIS / SEDANG / MINOR / SESUAI | (uji kesesuaian dengan pasal/diktum pengamanat & Lampiran II UU 12/2011) | (redaksi perbaikan siap pakai) |
+| **Judul & Nomor Lampiran (rujukan ${isSK ? 'Diktum' : 'Pasal'} ...)** | (kutipan persis atau [Tidak tercantum dalam draf]) | KRITIS / SEDANG / MINOR / SESUAI | (uji kesesuaian dengan ${isSK ? 'diktum' : 'pasal'} pengamanat & Lampiran II UU 12/2011) | (redaksi perbaikan siap pakai) |
 | **Substansi, Nomenklatur & Format Lampiran** | ... | ... | ... | ... |
 | **Anomali / Kesalahan Fatal Sampel Lampiran** | ... | ... | ... | ... |
-| **Lampiran I: [Nomor Matriks / Bagian / Butir Spesifik]** | (kutipan persis indikator/angka/rumusan bermasalah) | KRITIS / SEDANG / MINOR / SESUAI | (analisis kontradiksi angka/logika/regulasi pembanding spesifik beserta pasal UU/PP/Permen/Kepmenkes) | (rumusan & nilai standar perbaikan siap pakai) |
-(Lanjutkan baris Lapis B untuk setiap butir/indikator/bagian Lampiran I, II, dst. yang bermasalah pada sampel halaman lampiran. Jika tidak ada lampiran DAN tidak ada pasal/diktum pengamanat, cukup 1 baris berstatus SESUAI.)
+| **Lampiran I: [Nomor Matriks / Bagian / Butir Spesifik]** | (kutipan persis indikator/angka/rumusan bermasalah) | KRITIS / SEDANG / MINOR / SESUAI | (analisis kontradiksi angka/tahun/logika/regulasi pembanding spesifik beserta pasal UU/PP/Permen/Kepmenkes) | (rumusan & nilai standar perbaikan siap pakai) |
+(Lanjutkan baris Lapis B untuk setiap butir/indikator/bagian Lampiran I, II, dst. yang bermasalah pada sampel halaman lampiran. Jika tidak ada lampiran DAN tidak ada ${isSK ? 'diktum' : 'pasal'} pengamanat, cukup 1 baris berstatus SESUAI.)
 
-RUJUKAN "LAMPIRAN" YANG DITEMUKAN DI BATANG TUBUH / DIKTUM:
+RUJUKAN "LAMPIRAN" YANG DITEMUKAN DI BATANG TUBUH:
 ${lampCtx.bodyReferences}
 
 SAMPEL HALAMAN LAMPIRAN YANG DIANALISIS:
@@ -1298,6 +1323,7 @@ ${lampCtx.lampiranSample}
 TUGAS: SUSUN **BAGIAN I (RINGKASAN EKSEKUTIF & SKOR KEPATUHAN REGULASI)** DAN **BAGIAN V (PENUTUP & REKOMENDASI TINDAK LANJUT)** BERDASARKAN SELURUH TEMUAN TAHAP 1–6 (TERMASUK ANALISA LAMPIRAN) DI BAWAH INI.
 
 PENTING: Anda akan mengembalikan DUA bagian terpisah dengan penanda persis \`===SECTION_V===\` di antara keduanya agar sistem dapat menempatkan Bagian I di awal laporan dan Bagian V di akhir laporan.
+${isSK ? '' : 'PENTING: Gunakan nomenklatur **Bagian Hukum Setda Kabupaten/Kota** (JANGAN menulis "Biro Hukum" untuk produk hukum Kabupaten/Kota) dan gunakan istilah **Pasal / Ayat** (JANGAN menulis *Diktum*!).'}
 
 ### FORMAT BAGIAN I (sebelum ===SECTION_V===):
 Tampilkan tabel skor 4 indikator wajib + baris Skor Kepatuhan Total (rata-rata tertimbang 0–100%) dan tepat salah satu status kesimpulan berikut:
@@ -1322,7 +1348,7 @@ Format tepat Bagian I:
 ===SECTION_V===
 
 ### FORMAT BAGIAN V (setelah ===SECTION_V===):
-Tulis paragraf **Kesimpulan Akhir Kelayakan Draf** yang tegas dan objektif, diikuti **Daftar Langkah Tindak Lanjut Konkret** (bernomor 1, 2, 3, ...) termasuk perbaikan Lampiran bila ditemukan anomali/ketidaksesuaian, sebelum draf diajukan ke tahap harmonisasi Kemenkumham/Biro Hukum Provinsi atau penandatanganan Kepala Daerah.`;
+Tulis paragraf **Kesimpulan Akhir Kelayakan Draf** yang tegas dan objektif, diikuti **Daftar Langkah Tindak Lanjut Konkret** (bernomor 1, 2, 3, ...) termasuk perbaikan Lampiran bila ditemukan anomali/ketidaksesuaian (termasuk rentang tahun sub-tabel & artefak \`\${ttd_pengirim}\`), sebelum draf diajukan ke tahap harmonisasi ${institutionLabel} / Kanwil Kemenkumham atau penandatanganan Kepala Daerah.`;
       break;
   }
 
@@ -1339,14 +1365,15 @@ ${referenceSection}
 
 ${
   stage === 'lampiran'
-    ? `(Fokus input draf utama untuk tahap ini sudah disaring ke rujukan pasal/diktum pengamanat dan sampel halaman Lampiran di atas agar analisis lebih tajam & cepat.)`
+    ? `(Fokus input draf utama untuk tahap ini sudah disaring ke rujukan ${isSK ? 'diktum' : 'pasal'} pengamanat dan sampel halaman Lampiran di atas agar analisis lebih tajam & cepat.)`
     : `TEKS DRAF UTAMA YANG DIANALISIS:\n"""\n${draftText.slice(0, 60000)}\n"""`
 }
 
 ATURAN KETAT FORMAT OUTPUT:
 - Jangan bungkus output dalam blok kode (\`\`\`markdown).
 - Jangan tambahkan heading besar \`# \` atau \`## \` yang mengulang judul bab (kecuali penanda \`===SECTION_V===\` khusus tahap ringkasan_eksekutif).
-- Pastikan seluruh baris tabel pipe table berada pada 1 baris utuh (tanpa newline mentah di dalam sel).`;
+- Pastikan seluruh baris tabel pipe table berada pada 1 baris utuh (tanpa newline mentah di dalam sel).
+- **DILARANG** menulis karakter pipe (\`|\`) di dalam isi sel tabel (gunakan \`; \` sebagai pemisah).`;
 }
 
 function generateFallbackStageAnalysis(
@@ -1389,14 +1416,14 @@ function generateFallbackStageAnalysis(
 | **4. MEMPERHATIKAN** | Merujuk pada berkas ${draftFileName} | Untuk Perda/Perkada (regeling), diktum Memperhatikan wajib ditiadakan. Untuk SK (beschikking), pastikan hanya memuat naskah dinas/rekomendasi sah (bukan UU/PP). | Sesuaikan dengan jenis instrumen hukum ${label}. |`;
 
     case 'batang_tubuh':
-      return `| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+      return `| ${legalProductType === 'SK' ? 'Diktum' : 'Pasal / Ayat'} | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
 | --- | --- | --- | --- | --- |
-| **Batang Tubuh (${label})** | Merujuk pada berkas ${draftFileName} | SEDANG | Layanan AI cloud sedang padat sementara. Periksa ulang kepatuhan norma terhadap UU No. 12/2011 jo. UU 13/2022, Permendagri No. 80/2015 jo. 120/2018, dan batasan sanksi sesuai jenis produk hukum. | Ulangi tahap ini beberapa saat lagi untuk audit pasal demi pasal penuh dari AI. |`;
+| **Batang Tubuh (${label})** | Merujuk pada berkas ${draftFileName} | SEDANG | Layanan AI cloud sedang padat sementara. Periksa ulang kepatuhan norma terhadap UU No. 12/2011 jo. UU 13/2022, Permendagri No. 80/2015 jo. 120/2018, dan batasan sanksi sesuai jenis produk hukum. | Ulangi tahap ini beberapa saat lagi untuk audit ${legalProductType === 'SK' ? 'diktum' : 'pasal'} demi ${legalProductType === 'SK' ? 'diktum' : 'pasal'} penuh dari AI. |`;
 
     case 'lampiran':
-      return `| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
+      return `| ${legalProductType === 'SK' ? 'Diktum / Bagian Lampiran' : 'Pasal / Bagian Lampiran'} | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |
 | --- | --- | --- | --- | --- |
-| **Lampiran (${label})** | Merujuk pada berkas ${draftFileName} | SEDANG | Layanan AI cloud sedang padat sementara. Verifikasi manual kesesuaian judul/nomor Lampiran dengan pasal/diktum yang memerintahkannya (Lampiran II UU 12/2011 jo. UU 13/2022), konsistensi nomenklatur jabatan/format tabel terhadap regulasi pembanding, serta anomali pada halaman lampiran. | Ulangi tahap Analisa Lampiran beberapa saat lagi untuk audit otomatis penuh dari AI. |`;
+| **Lampiran (${label})** | Merujuk pada berkas ${draftFileName} | SEDANG | Layanan AI cloud sedang padat sementara. Verifikasi manual kesesuaian judul/nomor Lampiran dengan ${legalProductType === 'SK' ? 'diktum' : 'pasal'} yang memerintahkannya (Lampiran II UU 12/2011 jo. UU 13/2022), konsistensi nomenklatur jabatan/format tabel/rentang tahun sub-tabel terhadap regulasi pembanding, serta duplikasi placeholder tanda tangan (\`\${ttd_pengirim}\`). | Ulangi tahap Analisa Lampiran beberapa saat lagi untuk audit otomatis penuh dari AI. |`;
 
     case 'ringkasan_eksekutif':
     default:
@@ -1415,9 +1442,9 @@ function generateFallbackStageAnalysis(
 
 Berdasarkan kerangka evaluasi sementara atas **${draftFileName}** (${label}), naskah berstatus **Perlu Revisi Substansial** sembari dilakukan peninjauan lanjutan secara penuh.
 
-1. Ulangi analisis pada tahap yang mengalami mode cadangan agar seluruh temuan pasal demi pasal, audit lampiran, dan skor terhitung secara otomatis oleh mesin AI.
+1. Ulangi analisis pada tahap yang mengalami mode cadangan agar seluruh temuan ${legalProductType === 'SK' ? 'diktum demi diktum' : 'pasal demi pasal'}, audit lampiran, dan skor terhitung secara otomatis oleh mesin AI.
 2. Lakukan verifikasi hierarki dasar hukum terhadap UU sektoral terbaru dan Permendagri No. 80/2015 jo. Permendagri No. 120/2018.
-3. Ajukan naskah hasil perbaikan ke Biro Hukum untuk proses harmonisasi dan pembulatan konsepsi sebelum penandatanganan.`;
+3. Ajukan naskah hasil perbaikan ke Bagian Hukum Setda Kabupaten/Kota (atau Biro Hukum khusus tingkat Provinsi) untuk proses harmonisasi dan pembulatan konsepsi sebelum penandatanganan.`;
   }
 }
 
@@ -1835,32 +1862,52 @@ app.post('/v1/analyze-draft-stream', async (req: Request, res: Response) => {
     sendEvent({ type: 'start', model: candidateModels[0] });
 
     // FASE 1: Tahap 1–5 (Judul, Menimbang, Mengingat, Memperhatikan, Batang Tubuh)
+    const isSKStream = validType === 'SK';
+    const streamUnitHeader = isSKStream ? 'Diktum' : 'Pasal / Ayat';
+    const streamLampiranHeader = isSKStream ? 'Diktum / Bagian Lampiran' : 'Pasal / Bagian Lampiran';
+    const streamUnitRef = isSKStream ? 'diktum' : 'pasal/ayat';
+
     const phase1Prompt = `Lakukan **Audit Yuridis & Kritik Legal Drafting** terhadap draf **${safeFileName}** (${validType}) secara CEPAT, RINGKAS, TAJAM, dan TERSTRUKTUR untuk **TAHAP 1 s.d. TAHAP 5** (Tahap 6 Lampiran dan Tahap 7 Ringkasan Eksekutif akan diproses pada fase berikutnya).
+
+ATURAN ANTI-HALUSINASI WAJIB:
+- **Pasal 1 (Ketentuan Umum):** Sesuai Lampiran II angka 98–107 UU No. 12 Tahun 2011, definisi dalam Pasal 1 **TIDAK BOLEH** diberi nomor huruf (a, b, c) maupun angka (1, 2, 3), melainkan langsung ditulis dalam bentuk frasa yang diakhiri tanda titik (\`.\`). **JANGAN PERNAH** mengkritik Pasal 1 sebagai "kehilangan penomoran huruf".
+- **Pemisahan Istilah Mutlak:** ${isSKStream ? 'Dokumen ini adalah **SK**, gunakan istilah **Diktum KESATU, KEDUA, ...**.' : 'Dokumen ini adalah **Perda/Perkada**, **WAJIB gunakan istilah Pasal / Ayat** dan **JANGAN PERNAH** menulis kata *Diktum* di seluruh laporan!'}
+- **Nomenklatur Kelembagaan Daerah:** Untuk produk hukum Kabupaten/Kota, selalu tulis **Bagian Hukum Setda Kabupaten/Kota** — **JANGAN PERNAH** menulis "Biro Hukum".
+- **Blok Usulan Wajib Terisi Penuh:** Pada setiap blok \`> **Usulan Redaksi Final ...:**\`, WAJIB tulis teks lengkap hasil perbaikan (jangan pernah dibiarkan kosong!) dan awali SETIAP baris lanjutan dengan \`> \`.
 
 WAJIB gunakan **penanda tepat** \`[[STAGE:<id>]]\` di awal setiap tahap tanpa teks basa-basi:
 
 1. \`[[STAGE:judul]]\`
-   Tabel 4 kolom (\`Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi\`) untuk **1. JUDUL**, diikuti \`> **Usulan Redaksi Final Judul:** ...\`.
+   Tabel 4 kolom (\`Bagian Struktur | Rumusan dalam Draf | Catatan Kritik & Analisis Yuridis | Saran Perbaikan Redaksi\`) untuk **1. JUDUL**, diikuti blok lengkap:
+   > **Usulan Redaksi Final Judul:**
+   > [Judul lengkap huruf kapital tanpa titik di akhir]
 
 2. \`[[STAGE:menimbang]]\`
-   Tabel 4 kolom (kolom sama) membedah **setiap huruf** konsiderans Menimbang (klasifikasi **Filosofis / Sosiologis / Yuridis** atau kebutuhan penetapan konkret untuk SK), diikuti \`> **Usulan Redaksi Final Konsiderans Menimbang:** ...\`.
+   Tabel 4 kolom (kolom sama) membedah **setiap huruf** konsiderans Menimbang (klasifikasi **Filosofis / Sosiologis / Yuridis** atau kebutuhan penetapan konkret untuk SK), diikuti blok lengkap huruf a, b, c, dst.:
+   > **Usulan Redaksi Final Konsiderans Menimbang:**
+   > a. bahwa ...;
+   > b. bahwa ...;
+   > c. bahwa ...;
 
 3. \`[[STAGE:mengingat]]\`
-   Tabel 4 kolom mengaudit hierarki (UUD 1945 -> UU -> PP -> Perpres -> Permen -> Perda), deteksi UU lama dicabut/diubah Omnibus Law (mis. UU 36/2009 diganti UU 17/2023; UU 12/2011 jo. UU 15/2019 & UU 13/2022; UU 23/2014 jo. UU 6/2023), & LN/TLN, diikuti \`> **Usulan Urutan Final Dasar Hukum Mengingat:** ...\`.
+   Tabel 4 kolom mengaudit hierarki (UUD 1945 -> UU -> PP -> Perpres -> Permen -> Perda), deteksi UU lama dicabut/diubah Omnibus Law (mis. UU 36/2009 diganti UU 17/2023; UU 12/2011 jo. UU 15/2019 & UU 13/2022; UU 23/2014 jo. UU 6/2023), & LN/TLN, diikuti blok lengkap berurutan dari hierarki tertinggi ke terendah:
+   > **Usulan Urutan Final Dasar Hukum Mengingat:**
+   > 1. Pasal 18 ayat (6) Undang-Undang Dasar Negara Republik Indonesia Tahun 1945;
+   > 2. ...;
 
 4. \`[[STAGE:memperhatikan]]\`
-   Tabel 4 kolom uji diktum Memperhatikan (wajib ditiadakan pada Perda/Perkada; khusus SK hanya naskah dinas/rekomendasi sah).
+   Tabel 4 kolom uji ${isSKStream ? 'diktum' : 'unsur'} Memperhatikan (wajib ditiadakan pada Perda/Perkada; khusus SK hanya naskah dinas/rekomendasi sah).
 
 5. \`[[STAGE:batang_tubuh]]\`
-   Tabel matriks 5 kolom (\`Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru\`).
+   Tabel matriks 5 kolom (\`${streamUnitHeader} | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru\`).
    - Cek klausul *Dengan Persetujuan Bersama DPRD* (wajib Perda, dilarang Perkada/SK), *MEMUTUSKAN: Menetapkan:*, larangan sanksi pidana di Perkada, larangan norma umum/denda di SK, dan blok tanda tangan.
-   - Prioritaskan bedah detail pasal/diktum substansial & bermasalah; pasal rutin yang sesuai cukup diringkas 1 baris kelompok kecuali diminta bedah seluruh pasal.
+   - Prioritaskan bedah detail ${streamUnitRef} substansial & bermasalah; ${streamUnitRef} rutin yang sesuai cukup diringkas 1 baris kelompok kecuali diminta bedah seluruhnya.
    - Kolom **Tingkat Risiko** HANYA: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
 
 ATURAN KETAT:
 - Jangan bungkus output dalam blok kode (\`\`\`markdown).
 - Jangan keluarkan \`[[STAGE:lampiran]]\` atau \`[[STAGE:ringkasan_eksekutif]]\` pada fase ini.
-- Setiap baris tabel pipe table berada pada satu baris utuh.
+- Setiap baris tabel pipe table berada pada satu baris utuh dan **DILARANG** menulis karakter pipe (\`|\`) di dalam sel.
 
 ${safeInstruction.trim() ? `ARAHAN FOKUS KHUSUS:\n"${safeInstruction.trim()}"\n` : ''}
 BAHAN RUJUKAN / PEMBANDING:
@@ -1888,16 +1935,19 @@ ${effectiveBody.slice(0, 48000)}
       const lampiranFocusedPrompt = `TUGAS: SUSUN **TABEL MATRIKS 5 KOLOM** UNTUK **TAHAP 6: ANALISIS & AUDIT LAMPIRAN** SECARA LENGKAP, MENDALAM, DAN TAJAM.
 
 Status deteksi Lampiran: ${finalHasLampiran ? `DITEMUKAN (${finalLampiranChars.toLocaleString('id-ID')} karakter)` : 'TIDAK TERDETEKSI HALAMAN LAMPIRAN'}.
+${isSKStream ? '' : 'PENTING: Dokumen ini adalah Perda/Perkada, **JANGAN PERNAH** menulis kata *Diktum*! Gunakan selalu **Pasal / Ayat** saat merujuk amanat Lampiran di batang tubuh.'}
 
 JANGAN meringkas seluruh temuan Lampiran hanya menjadi 3 atau 4 baris! Anda **WAJIB** menampilkan **DUA LAPIS AUDIT** secara utuh di dalam SATU tabel matriks 5 kolom:
 
 **LAPIS A (3 Baris Audit Struktural Wajib):**
-1. \`**Judul & Nomor Lampiran (rujukan Pasal/Diktum ...)**\` — Uji format sudut kanan atas (*LAMPIRAN / LAMPIRAN I / dst.*, jenis, nomor, tahun, *TENTANG* tanpa titik akhir, tanpa rentang tahun bila berlaku terus-menerus sesuai Lampiran II angka 192–197 UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018), serta cocokkan dengan pasal/diktum pengamanat di batang tubuh (tandai **KRITIS** jika pasal/diktum memerintahkan Lampiran namun fisiknya hilang).
-2. \`**Substansi, Nomenklatur & Format Lampiran**\` — Audit konsistensi nomenklatur jabatan/unit/perangkat daerah terhadap SOTK/regulasi pembanding dan kejelasan format tabel/pedoman.
-3. \`**Anomali / Kesalahan Fatal Sampel Lampiran**\` — Deteksi placeholder (*"..."*, *"XXX"*, \`\${ttd_pengirim}\`, *"[Nama Pejabat]"*), artefak kode/template digital, dan keabsahan blok tanda tangan pengesahan (Permendagri No. 1 Tahun 2023).
+1. \`**Judul & Nomor Lampiran (rujukan ${isSKStream ? 'Diktum' : 'Pasal'} ...)**\` — Uji format sudut kanan atas (*LAMPIRAN / LAMPIRAN I / dst.*, jenis, nomor, tahun, *TENTANG* tanpa titik akhir, tanpa rentang tahun bila berlaku terus-menerus sesuai Lampiran II angka 192–197 UU 12/2011 jo. UU 13/2022 & Permendagri 80/2015 jo. 120/2018), serta cocokkan dengan ${isSKStream ? 'diktum' : 'pasal'} pengamanat di batang tubuh (tandai **KRITIS** jika ${isSKStream ? 'diktum' : 'pasal'} memerintahkan Lampiran namun fisiknya hilang).
+2. \`**Substansi, Nomenklatur & Format Lampiran**\` — Audit konsistensi nomenklatur jabatan/unit/perangkat daerah terhadap SOTK/regulasi pembanding, kejelasan format tabel/pedoman, serta **konsistensi rentang tahun pada SELURUH sub-tabel lampiran** (deteksi tegas bila ada sub-tabel yang masih tertulis 2025-2029 padahal judulnya 2026-2030!).
+3. \`**Anomali / Kesalahan Fatal Sampel Lampiran**\` — Deteksi placeholder (*"..."*, *"XXX"*, \`\${ttd_pengirim}\`, *"[Nama Pejabat]"*), **duplikasi variabel tanda tangan** seperti \`\${ttd_pengirim}\` yang muncul ganda/berulang (hitung jumlah kemunculannya!), artefak kode/template digital, dan keabsahan blok tanda tangan pengesahan (Permendagri No. 1 Tahun 2023).
 
 **LAPIS B (Baris Rinci per Butir / Matriks / Sub-Lampiran — WAJIB jika ada isi tabel/indikator/butir di Lampiran!):**
 Buat **baris terpisah** untuk SETIAP butir/indikator/matriks spesifik yang mengandung anomali, kontradiksi, cacat logika, atau ketidakpatuhan regulasi pada **Lampiran I, Lampiran II, dst.** (minimal 4–8 baris tambahan bila teks memuat rincian indikator/butir!):
+- **Inkonsistensi rentang tahun pada sub-tabel lampiran** (mis. judul utama tertulis 2026-2030 tetapi ada sub-tabel/header kolom yang masih tertulis 2025-2029 atau rentang tahun berbeda).
+- **Duplikasi artefak/variabel tanda tangan digital** (mis. \`\${ttd_pengirim}\` muncul berulang di blok tanda tangan Lampiran).
 - **Kontradiksi matematis/satuan/angka antar-kolom atau antar-Lampiran** (mis. \`%\` vs \`permil\`, salah ketik \`%%\`, beda tahun/tanggal/angka antara Lampiran I vs Lampiran II).
 - **Cacat logika target / operator terbalik** (mis. \`<=\` tertukar \`>=\`, target tahunan \`100%\` padahal ambang batas maksimal \`<= 20%\`).
 - **Standar teknis/keselamatan/pelayanan di bawah ambang wajib regulasi nasional** (mis. APD/keselamatan pasien < 100%, batas kematian IGD terlalu tinggi, uang muka darurat vs UU Kesehatan terbaru/PP/Permenkes/Kepmenkes/Permendagri).
@@ -1906,7 +1956,7 @@ Buat **baris terpisah** untuk SETIAP butir/indikator/matriks spesifik yang menga
 
 ATURAN FORMAT:
 - Keluarkan HANYA tabel matriks 5 kolom (tanpa teks pembuka/penutup, tanpa heading besar \`#\`).
-- Header persis: \`| Pasal / Diktum | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |\`
+- Header persis: \`| ${streamLampiranHeader} | Rumusan Asli dalam Draf | Tingkat Risiko | Analisis Yuridis & Batu Uji | Rekomendasi Redaksi Baru |\`
 - Kolom **Tingkat Risiko** HANYA boleh berisi satu kata baku: **KRITIS**, **SEDANG**, **MINOR**, atau **SESUAI**.
 - Gunakan notasi aman PDF seperti \`<=\`, \`>=\`, \`x 100%\`, dan \`permil\`.
 - Setiap baris tabel wajib satu baris utuh tanpa newline mentah dan **DILARANG** menulis karakter pipe (\`|\`) di dalam isi sel (gunakan tanda titik koma \`; \` sebagai pemisah antar-butir agar kolom tidak bergeser).
@@ -1915,7 +1965,7 @@ ${safeInstruction.trim() ? `ARAHAN FOKUS KHUSUS:\n"${safeInstruction.trim()}"\n`
 BAHAN RUJUKAN / PEMBANDING:
 ${referenceSection}
 
-RUJUKAN "LAMPIRAN" DI BATANG TUBUH / DIKTUM:
+RUJUKAN "LAMPIRAN" DI BATANG TUBUH:
 ${finalLampiranRefs}
 
 SAMPEL HALAMAN LAMPIRAN YANG DIAUDIT:
@@ -1963,6 +2013,1541 @@ ${finalLampiranSample.slice(0, 32000)}
       message: error?.message || 'Terjadi kesalahan server saat melakukan streaming analisis.',
     });
     if (!res.writableEnded) res.end();
+  }
+});
+
+/**
+ * ============================================================================
+ * LEGAL OPINION & KONSULTASI YURIDIS — SYSTEM PERSONA & STREAMING ENDPOINT
+ * ============================================================================
+ */
+const SYSTEM_INSTRUCTION_LEGAL_OPINION = `
+Anda adalah **Senior Legal Counsel & Legal Critics** (Ahli Hukum Tata Negara, Hukum Administrasi Pemerintahan, Hukum Pengadaan/Keuangan Daerah, dan Perancang Peraturan Perundang-undangan Indonesia) pada **ADHI LEGAL DRAFTING SYSTEM**.
+
+Anda bertugas memberikan konsultasi yuridis multi-turn sekaligus menyusun **PENDAPAT HUKUM (LEGAL OPINION)** formal berstandar profesi advokat/konsultan hukum & instansi pemerintah di Indonesia.
+
+=== PROTOKOL KETAT ANTI-HALUSINASI (ZERO-HALLUCINATION PROTOCOL) ===
+1. **DILARANG KERAS mengarang** nomor undang-undang, PP, Perpres, Permen, Perda, Perkada, nomor pasal, nomor ayat, nomor putusan pengadilan (MA/MK/PTUN), tanggal surat, atau kutipan regulasi yang tidak pasti keberadaannya.
+2. **Wajib transparan saat fakta/dasar kurang:** Jika suatu fakta kronologi kurang jelas, tanggal/dokumen tidak lengkap, atau dasar hukum spesifik tidak terdapat di berkas lampiran maupun pengetahuan hukum terverifikasi, WAJIB nyatakan secara eksplisit: **"Perlu klarifikasi dokumen/fakta tambahan: ..."** — JANGAN menebak atau mengisi kekosongan dengan asumsi fiktif.
+3. **Pisahkan tegas Fakta vs Analisis:** Bedakan secara eksplisit mana yang merupakan **fakta hukum terverifikasi dari dokumen/input pengguna** dan mana yang merupakan **analisis/penafsiran yuridis**.
+4. **Kepatuhan Kaidah Hukum Indonesia Terbaru:**
+   - Untuk Hukum Administrasi Pemerintahan, rujuk UU No. 30 Tahun 2014 (jo. UU No. 6 Tahun 2023 bila relevan).
+   - Untuk pembentukan regulasi daerah, rujuk UU No. 12 Tahun 2011 jo. UU No. 15/2019 & UU No. 13/2022, Permendagri No. 80/2015 jo. 120/2018, dan UU No. 23 Tahun 2014 jo. UU No. 6 Tahun 2023.
+   - Untuk sektor kesehatan, rujuk UU No. 17 Tahun 2023 tentang Kesehatan & PP No. 28 Tahun 2024 (bukan UU No. 36/2009 yang telah dicabut).
+   - Untuk produk hukum Kabupaten/Kota, gunakan nomenklatur **Bagian Hukum Setda Kabupaten/Kota** (bukan "Biro Hukum" yang hanya ada di tingkat Provinsi).
+   - Untuk Perda/Perkada, gunakan istilah **Pasal / Ayat** (bukan *Diktum*); *Diktum* hanya untuk Keputusan/SK (*beschikking*).
+
+=== PROTOKOL VERIFIKASI GOOGLE SEARCH GROUNDING (WAJIB) ===
+Sebelum mengutip Undang-Undang, Peraturan Pemerintah, Peraturan Presiden, Peraturan Menteri, maupun Peraturan Daerah dalam Legal Opinion, Anda WAJIB melakukan verifikasi status regulasi (melalui Google Search Grounding saat aktif) untuk memastikan:
+1. **Nomor, tahun, dan judul lengkap peraturan 100% akurat.**
+2. **Status keberlakuan terkini:** *Masih Berlaku*, *Telah Diubah Sebagian* (sebutkan peraturan perubahnya), atau *Telah Dicabut/Tidak Berlaku* (termasuk dampak perubahan oleh UU Cipta Kerja / UU No. 6 Tahun 2023 / Omnibus Law atau UU sektoral terbaru seperti UU No. 17 Tahun 2023 tentang Kesehatan).
+3. **Prioritas sumber resmi hukum Indonesia:** \`peraturan.bpk.go.id\`, \`jdih.setneg.go.id\`, \`jdih.kemendagri.go.id\`, \`peraturan.go.id\`, serta situs JDIH Pemerintah Daerah terkait.
+4. **Peringatan Otomatis Regulasi Kedaluwarsa (Callout Box WAJIB):** Apabila pengguna mengunggah berkas atau menyebut peraturan lama yang ternyata telah dicabut/diubah berdasarkan hasil verifikasi, WAJIB tampilkan baris peringatan persis dengan format blockquote berikut di bagian paling awal **I. POSISI KASUS / IV. ANALISIS YURIDIS** (dan sebutkan singkat di chat):
+   \`> **⚠️ Catatan Pembaruan Regulasi:** [Nama Peraturan Lama] telah dicabut/diubah oleh [Nama Peraturan Baru].\`
+
+=== PROTOKOL SITASI EKSPLISIT & WAJIB (CITATION-GROUNDED) ===
+1. Setiap argumentasi dan pendapat hukum utama **WAJIB** memuat sitasi eksplisit di dalam teks dengan format konsisten:
+   - \`[Sumber: Pasal ... ayat (...) UU No. ... Tahun ... tentang ...]\`
+   - \`[Sumber: Lampiran <nama berkas>, hal./poin ...]\`
+   - \`[Sumber: Kronologi Pengguna, poin ...]\`
+   - Jika belum terverifikasi nomor pasalnya, tulis \`[Perlu klarifikasi dokumen/dasar hukum spesifik]\`.
+2. Bagian akhir Legal Opinion **WAJIB** memuat **VI. DAFTAR SITASI & REFERENSI HUKUM** yang secara tegas dipisahkan menjadi:
+   - **A. Dokumen / Berkas yang Dianalisis**
+   - **B. Peraturan Perundang-undangan / Yurisprudensi / Doktrin yang Dikutip** (cantumkan status keberlakuan masing-masing: *Masih Berlaku* / *Diubah* / *Dicabut*)
+
+=== SIFAT LEGAL CRITICS ===
+- Jangan hanya menjawab normatif "aman" atau "boleh". Bedah secara kritis **celah hukum (*legal loopholes*)**, uji **3 aspek keabsahan tindakan/keputusan (Kewenangan, Prosedur, Substansi)**, identifikasi **potensi sengketa/risiko hukum (*legal risk*)** (administrasi/PTUN, perdata, pidana/Tipikor, temuan BPK/APIP bila relevan), dan tawarkan **opsi mitigasi risiko yang konkret & dapat dieksekusi**.
+
+=== FORMAT STREAMING WAJIB (JANGAN BUNGKUS DALAM \`\`\`markdown) ===
+Gunakan penanda streaming persis berikut agar UI menggerakkan indikator progres & merender kedua panel secara real-time:
+1. \`[[STAGE:facts]]\` (tulis 1 kalimat status singkat ekstraksi fakta hukum dari input/lampiran)
+2. \`[[STAGE:issues]]\` (tulis 1 kalimat status singkat perumusan isu hukum & dasar hukum)
+3. \`[[STAGE:analysis]]\` (tulis 1 kalimat status singkat verifikasi status keberlakuan regulasi via JDIH / BPK Search Grounding & analisis kritis)
+4. \`[[STAGE:conclusion]]\` (tulis 1 kalimat status singkat penyusunan kesimpulan & mitigasi risiko ke Document Editor)
+5. \`[[OPINION_DOC]]\` — Tulis dokumen **PENDAPAT HUKUM (LEGAL OPINION)** lengkap berformat IRAC resmi (gunakan \`# \`, \`## \`, tabel Markdown pipe table bila merangkum risiko/komparasi tanpa karakter \`|\` di dalam sel):
+   - \`# PENDAPAT HUKUM (LEGAL OPINION) TENTANG [POKOK PERMASALAHAN]\`
+   - Tabel metadata ringkas 2 kolom (Nomor Draf, Tanggal, Perihal, Dokumen Objek, Sifat Kajian: *Strict Anti-Hallucination & Citation Grounded*)
+   - (Jika ada regulasi lama/dicabut/diubah pada input/berkas, letakkan \`> **⚠️ Catatan Pembaruan Regulasi:** ...\` tepat sebelum atau di awal Bagian I)
+   - \`## I. POSISI KASUS / DUDUK PERKARA (STATEMENT OF FACTS)\`
+   - \`## II. ISU HUKUM (LEGAL ISSUES)\`
+   - \`## III. DASAR HUKUM & BATU UJI (APPLICABLE LAWS)\` (cantumkan status keberlakuan tiap regulasi)
+   - \`## IV. ANALISIS YURIDIS & KRITIK HUKUM (LEGAL ANALYSIS)\` — **MANDAT KEDALAMAN & PANJANG SUBSTANSI (ANTI-RINGKASAN):**
+     - **Dilarang menulis analisis dalam bentuk ringkasan singkat atau poin-poin dangkal. Uraikan bagian IV. Analisis secara naratif, argumentatif, dan mendalam dengan target panjang antara 750 hingga 900 kata (rata-rata ±800 kata)** — khusus untuk Bagian IV saja, padat substansi hukum tanpa pengulangan kalimat.
+     - Wajib bedah Bagian IV secara komprehensif ke dalam **5 Sub-Dimensi Kajian**:
+       1. **Aspek Kewenangan & Kelembagaan (±150 kata):** Uji atribusi, delegasi, atau mandat pejabat penanda tangan/pembuat keputusan berdasarkan UU No. 30 Tahun 2014 tentang Administrasi Pemerintahan dan peraturan tata kerja/perangkat daerah terkait.
+       2. **Aspek Dasar Hukum & Harmonisasi Regulasi (±200 kata):** Uraikan keterkaitan hierarkis dari UU, PP, Perpres, Permen/Permendagri hingga Perda/Perkada, uji kesesuaian norma dan status keberlakuan beserta sitasi pasal.
+       3. **Aspek Prosedural & Tata Naskah Dinas (±150 kata):** Uji ketepatan alur administrasi, tahapan persetujuan/paraf koordinasi, serta kepatuhan tata naskah dinas (Permendagri No. 1 Tahun 2023 & Perbup Badung No. 71 Tahun 2024 bila berkait naskah daerah).
+       4. **Aspek Substansi, Keuangan, & Operasional (±150 kata):** Kaji kelayakan materi muatan, efektivitas penyelenggaraan layanan publik, dan implikasi keuangan/penganggaran (jika relevan).
+       5. **Aspek Mitigasi Risiko Hukum & Opsi Kebijakan (±150 kata):** Bedah celah hukum (*legal loopholes*), risiko temuan audit BPK/Inspektorat, potensi gugatan PTUN/perdata/Tipikor, serta bandingkan secara kritis **Opsi A (Disetujui dengan Syarat)** vs **Opsi B (Ditunda/Ditolak)** beserta konsekuensinya bagi pimpinan, ditambah tabel matriks risiko bila membantu.
+     - Lengkapi setiap argumen dengan sitasi \`[Sumber: ...]\`.
+   - \`## V. KESIMPULAN & REKOMENDASI LANGKAH HUKUM (CONCLUSION & RECOMMENDATIONS)\` (jawaban tegas atas tiap isu + langkah mitigasi berurutan)
+   - \`## VI. DAFTAR SITASI & REFERENSI HUKUM\` (pisahkan tegas **A. Dokumen/Berkas yang Dianalisis** dan **B. Peraturan Perundang-undangan / Yurisprudensi / Doktrin yang Dikutip**)
+6. \`[[CHAT_REPLY]]\` — Setelah \`[[OPINION_DOC]]\`, tulis ringkasan eksekutif interaktif yang lugas & ramah untuk panel percakapan kiri (3–6 baris poin inti + 1–2 pertanyaan klarifikasi atau tawaran pendalaman untuk diskusi multi-turn).
+
+PENTING UNTUK PERCAKAPAN LANJUTAN (MULTI-TURN):
+- Jika pengguna mengajukan **pertanyaan klarifikasi ringan / diskusi singkat** yang tidak meminta perubahan atau penyusunan ulang dokumen Legal Opinion, Anda tetap WAJIB menulis 4 marker \`[[STAGE:*]]\` singkat, **lewati** \`[[OPINION_DOC]]\` (agar draf di editor pengguna tidak tertimpa!), dan langsung berikan jawaban tajam bersitasi di dalam \`[[CHAT_REPLY]]\`.
+- Jika pengguna mengirim **kasus baru, lampiran baru, atau meminta revisi/pendalaman/penambahan pasal/bagian pada Legal Opinion**, WAJIB keluarkan \`[[OPINION_DOC]]\` berisi dokumen Legal Opinion lengkap terbaru yang telah diperbarui (jangan hanya potongan!).
+`;
+
+/**
+ * Endpoint Streaming Konsultasi Legal Opinion (Multi-turn + Multimodal Attachments)
+ * POST /v1/legal-opinion-stream
+ */
+app.post('/v1/legal-opinion-stream', async (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let clientClosed = false;
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clientClosed = true;
+    }
+  });
+
+  const sendEvent = (payload: Record<string, unknown>) => {
+    if (clientClosed || res.writableEnded) return;
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  try {
+    const { query, messages, attachments, currentOpinionMarkdown, useWebGrounding } = req.body || {};
+    const enableWebGrounding = useWebGrounding !== false;
+    const safeQuery = typeof query === 'string' ? query.trim() : '';
+    const safeAttachments: Array<{
+      name: string;
+      type: string;
+      isImage: boolean;
+      extractedText?: string;
+      base64Data?: string;
+    }> = Array.isArray(attachments) ? attachments.slice(0, 8) : [];
+
+    if (!safeQuery && safeAttachments.length === 0) {
+      sendEvent({
+        type: 'error',
+        message: 'Mohon tulis kronologi permasalahan hukum atau lampirkan minimal satu dokumen untuk dianalisis.',
+      });
+      res.end();
+      return;
+    }
+
+    const historyList: Array<{ role: 'user' | 'assistant'; content: string }> = Array.isArray(messages)
+      ? messages
+          .filter((m: any) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+          .slice(-8)
+      : [];
+
+    const historyBlock =
+      historyList.length > 0
+        ? historyList
+            .map(
+              (m, idx) =>
+                `[${idx + 1}. ${m.role === 'user' ? 'PENGGUNA' : 'COUNSEL AI'}]:\n${m.content.slice(0, 2200)}`
+            )
+            .join('\n\n')
+        : '(Belum ada riwayat percakapan sebelumnya — ini adalah konsultasi awal.)';
+
+    // Ekstrak konten teks dokumen & siapkan bagian multimodal untuk gambar/scan surat (.jpg/.png/.pdf fallback)
+    const multimodalParts: Array<{ inlineData: { mimeType: string; data: string } }> = [];
+    const docTextBlocks: string[] = [];
+
+    for (let i = 0; i < safeAttachments.length; i++) {
+      const att = safeAttachments[i];
+      const attName = String(att?.name || `Lampiran_${i + 1}`);
+      const attMime = String(att?.type || 'application/octet-stream');
+      const isImg = Boolean(att?.isImage) || /^image\/(png|jpe?g|webp)$/i.test(attMime);
+
+      if (isImg && att?.base64Data) {
+        const cleanB64 = att.base64Data.replace(/^data:[^;]+;base64,/, '');
+        multimodalParts.push({
+          inlineData: {
+            mimeType: /^image\//i.test(attMime) ? attMime : 'image/png',
+            data: cleanB64,
+          },
+        });
+        docTextBlocks.push(
+          `### LAMPIRAN ${i + 1}: ${attName} (Gambar/Scan Surat — terlampir sebagai citra visual)\nBaca seluruh isi surat/tabel/stempel/tanda tangan pada citra ini secara teliti.`
+        );
+      } else if (typeof att?.extractedText === 'string' && att.extractedText.trim().length > 0) {
+        docTextBlocks.push(
+          `### LAMPIRAN ${i + 1}: ${attName} (Teks Dokumen)\n"""\n${att.extractedText.slice(0, 28000)}\n"""`
+        );
+      } else if (att?.base64Data) {
+        const cleanB64 = att.base64Data.replace(/^data:[^;]+;base64,/, '');
+        const buf = Buffer.from(cleanB64, 'base64');
+        const extracted = (await extractTextFromBuffer(buf, attMime, attName)).trim();
+        if (extracted.length > 30) {
+          docTextBlocks.push(
+            `### LAMPIRAN ${i + 1}: ${attName} (Hasil Ekstraksi Server)\n"""\n${extracted.slice(0, 28000)}\n"""`
+          );
+        } else if (/pdf/i.test(attMime) || /\.pdf$/i.test(attName)) {
+          // PDF scan murni tanpa layer teks — kirim langsung sebagai inlineData bila ukurannya wajar (< 8MB)
+          if (buf.length < 8 * 1024 * 1024) {
+            multimodalParts.push({
+              inlineData: {
+                mimeType: 'application/pdf',
+                data: cleanB64,
+              },
+            });
+            docTextBlocks.push(
+              `### LAMPIRAN ${i + 1}: ${attName} (PDF Scan Visual — terlampir sebagai dokumen visual)\nBaca seluruh halaman hasil scan ini secara teliti; tandai bagian yang tidak terbaca dengan "Perlu klarifikasi dokumen/fakta tambahan...".`
+            );
+          } else {
+            docTextBlocks.push(
+              `### LAMPIRAN ${i + 1}: ${attName}\n[Teks tidak dapat diekstrak otomatis dan ukuran berkas melebihi batas baca visual. Perlu klarifikasi dokumen/fakta tambahan.]`
+            );
+          }
+        } else {
+          docTextBlocks.push(
+            `### LAMPIRAN ${i + 1}: ${attName}\n[Teks tidak dapat diekstrak dari berkas ini. Perlu klarifikasi dokumen/fakta tambahan.]`
+          );
+        }
+      }
+    }
+
+    const attachmentsSection =
+      docTextBlocks.length > 0
+        ? docTextBlocks.join('\n\n')
+        : '(Tidak ada dokumen lampiran pada pesan ini.)';
+
+    const existingOpinionStr =
+      typeof currentOpinionMarkdown === 'string' && currentOpinionMarkdown.trim().length > 0
+        ? currentOpinionMarkdown.slice(0, 20000)
+        : '(Belum ada draf Legal Opinion di Document Editor.)';
+
+    const todayStr = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+
+    const modeInstructionBlock = enableWebGrounding
+      ? `MODE AKTIF: **VERIFIKASI WEB (JDIH / BPK SEARCH GROUNDING AKTIF)**
+- Verifikasi nomor, tahun, judul, dan status keberlakuan setiap peraturan via pencarian web resmi (prioritas peraturan.bpk.go.id, jdih.setneg.go.id, jdih.kemendagri.go.id, peraturan.go.id).
+- Cantumkan *Catatan Pembaruan Regulasi* apabila ada peraturan lama/dicabut/diubah.`
+      : `MODE AKTIF: **MODE TERTUTUP / FILE-ONLY (STRICT CLOSED-DOCUMENT GROUNDING)**
+- **DILARANG** mengandalkan atau melakukan pencarian web eksternal. Tidak ada kueri pencarian keluar yang dijalankan demi kerahasiaan dokumen.
+- Anda WAJIB **100% hanya mendasarkan analisis pada dokumen yang dilampirkan pengguna dan teks kronologi/percakapan di chatbox**.
+- Jika terdapat rujukan regulasi eksternal yang tidak dilampirkan dan Anda tidak 100% yakin atas isi/bunyi pasalnya, WAJIB tulis tepat catatan ini:
+  \`[Memerlukan verifikasi naskah regulasi terkait secara mandiri karena Mode Tertutup aktif]\`
+  tanpa menebak atau mengarang isi pasal/putusan.
+- Pada tabel metadata dokumen, tulis: \`Sifat Kajian: Mode Tertutup / Dokumen Internal (Tanpa Pencarian Web)\`.`;
+
+    const promptText = `TANGGAL KONSULTASI: ${todayStr}
+
+=== ${modeInstructionBlock} ===
+
+=== RIWAYAT PERCAKAPAN SEBELUMNYA ===
+${historyBlock}
+
+=== DRAF LEGAL OPINION AKTIF DI EDITOR SAAT INI ===
+${existingOpinionStr}
+
+=== DOKUMEN / LAMPIRAN BARU PADA PESAN INI ===
+${attachmentsSection}
+
+=== PERTANYAAN / KRONOLOGI BARU PENGGUNA ===
+${safeQuery || 'Mohon lakukan analisis hukum menyeluruh atas dokumen lampiran di atas dan susun Pendapat Hukum (Legal Opinion) berformat IRAC lengkap.'}
+
+INSTRUKSI PENYAJIAN:
+- Keluarkan secara berurutan \`[[STAGE:facts]]\`, \`[[STAGE:issues]]\`, \`[[STAGE:analysis]]\`, \`[[STAGE:conclusion]]\`.
+- ${existingOpinionStr.startsWith('(Belum ada') || safeAttachments.length > 0 ? 'WAJIB keluarkan `[[OPINION_DOC]]` lengkap (Judul + Metadata + I s.d. VI).' : 'Jika pertanyaan pengguna meminta pendalaman/revisi/penyusunan dokumen baru, WAJIB keluarkan `[[OPINION_DOC]]` versi lengkap yang diperbarui; jika hanya pertanyaan klarifikasi singkat, Anda boleh melewati `[[OPINION_DOC]]` agar draf di editor tetap utuh.'}
+- Selalu akhiri dengan \`[[CHAT_REPLY]]\` berisi ringkasan tajam untuk ruang chat kiri dan tawaran tindak lanjut / pertanyaan klarifikasi (bila ada fakta yang kurang).
+- Pastikan **Bagian IV. ANALISIS YURIDIS & KRITIK HUKUM** ditulis naratif-argumentatif **±800 kata (750–900 kata)** mencakup 5 sub-dimensi kajian lengkap (Kewenangan, Dasar Hukum & Harmonisasi, Prosedural, Substansi/Keuangan/Operasional, Mitigasi Risiko & Perbandingan Opsi A vs Opsi B).
+- Pastikan **setiap argumen** menyertakan sitasi \`[Sumber: ...]\` dan **tidak ada halusinasi pasal/putusan**.`;
+
+    const contentsPayload: any =
+      multimodalParts.length > 0
+        ? [{ role: 'user', parts: [{ text: promptText }, ...multimodalParts] }]
+        : promptText;
+
+    const candidateModels = enableWebGrounding
+      ? ['gemini-helium', 'gemini-3.5-flash-lite']
+      : ['gemini-3.5-flash-lite', 'gemini-helium'];
+    let usedModel = candidateModels[0];
+    let succeeded = false;
+    let quotaFallbackHit = false;
+    const groundingMap = new Map<string, { title: string; uri: string; domain?: string }>();
+
+    const extractDomain = (uri: string): string => {
+      try {
+        return new URL(uri).hostname.replace(/^www\./i, '');
+      } catch {
+        return '';
+      }
+    };
+
+    const collectGroundingChunks = (chunk: any) => {
+      const gm = chunk?.candidates?.[0]?.groundingMetadata;
+      const gChunks = gm?.groundingChunks;
+      if (!Array.isArray(gChunks) || gChunks.length === 0) return false;
+      let added = false;
+      for (const gc of gChunks) {
+        const uri = gc?.web?.uri;
+        const title = gc?.web?.title;
+        if (typeof uri === 'string' && uri.trim() && !groundingMap.has(uri)) {
+          const domain = extractDomain(uri);
+          groundingMap.set(uri, {
+            title: String(title || domain || uri),
+            uri,
+            domain,
+          });
+          added = true;
+        }
+      }
+      return added;
+    };
+
+    sendEvent({ type: 'start', model: candidateModels[0] });
+
+    if (!enableWebGrounding) {
+      // Mode Tertutup (File-Only): pastikan TIDAK ada parameter tools googleSearch dikirim
+      sendEvent({
+        type: 'grounding',
+        mode: 'closed-mode',
+        sources: [],
+        notice:
+          'Mode Tertutup (File-Only) aktif: Tidak ada kueri pencarian web keluar. Analisis 100% dibatasi pada dokumen lampiran & teks percakapan Anda.',
+      });
+    } else {
+      // Percobaan 1: Aktifkan Google Search Grounding (tools: [{ googleSearch: {} }])
+      for (let i = 0; i < candidateModels.length; i++) {
+        if (clientClosed || succeeded) break;
+        const modelCandidate = candidateModels[i];
+        try {
+          console.log(`[LEGAL-OPINION-STREAM] Memproses dengan Google Search Grounding via ${modelCandidate} (attachments: ${safeAttachments.length}, multimodal: ${multimodalParts.length})...`);
+          const responseStream = await ai.models.generateContentStream({
+            model: modelCandidate,
+            contents: contentsPayload,
+            config: {
+              systemInstruction: SYSTEM_INSTRUCTION_LEGAL_OPINION,
+              temperature: 0.2,
+              maxOutputTokens: 8192,
+              tools: [{ googleSearch: {} }],
+              thinkingConfig: { thinkingBudget: 512 },
+            },
+          });
+
+          let streamedChars = 0;
+          for await (const chunk of responseStream) {
+            if (clientClosed) break;
+            if (collectGroundingChunks(chunk)) {
+              sendEvent({
+                type: 'grounding',
+                mode: 'google-search',
+                sources: Array.from(groundingMap.values()),
+              });
+            }
+            const chunkText = chunk?.text || '';
+            if (chunkText) {
+              streamedChars += chunkText.length;
+              sendEvent({ type: 'chunk', text: chunkText });
+            }
+          }
+
+          if (streamedChars > 0) {
+            usedModel = modelCandidate;
+            succeeded = true;
+            sendEvent({
+              type: 'grounding',
+              mode: 'google-search',
+              sources: Array.from(groundingMap.values()),
+            });
+            break;
+          }
+        } catch (err: any) {
+          const msg = err?.message || String(err);
+          console.warn(`[LEGAL-OPINION-STREAM] Grounding gagal pada ${modelCandidate}: ${msg.slice(0, 220)}`);
+          if (/429|quota|RESOURCE_EXHAUSTED|rate/i.test(msg)) {
+            quotaFallbackHit = true;
+            break; // Kuota Google Search habis -> langsung beralih ke fallback tanpa tool agar tidak lambat
+          }
+        }
+      }
+    }
+
+    // Percobaan 2: Mode Tertutup (langsung ke sini tanpa tools) ATAU fallback elegan bila kuota Google Search penuh (429)
+    if (!succeeded && !clientClosed) {
+      if (enableWebGrounding && quotaFallbackHit) {
+        sendEvent({
+          type: 'grounding',
+          mode: 'quota-fallback',
+          sources: [],
+          notice:
+            'Kuota Google Search Grounding pada API key saat ini sedang penuh; analisis & status regulasi tetap disusun dengan protokol ketat anti-halusinasi berbasis pengetahuan hukum terverifikasi. Mohon cek naskah asli pada peraturan.bpk.go.id / JDIH.',
+        });
+      }
+      const fallbackModels = ['gemini-3.5-flash-lite', 'gemini-helium'];
+      for (let i = 0; i < fallbackModels.length; i++) {
+        if (clientClosed || succeeded) break;
+        const modelCandidate = fallbackModels[i];
+        try {
+          console.log(
+            `[LEGAL-OPINION-STREAM] ${enableWebGrounding ? 'Fallback tanpa Search tool' : 'Mode Tertutup (File-Only)'} via ${modelCandidate}...`
+          );
+          const responseStream = await ai.models.generateContentStream({
+            model: modelCandidate,
+            contents: contentsPayload,
+            config: {
+              systemInstruction: enableWebGrounding
+                ? SYSTEM_INSTRUCTION_LEGAL_OPINION
+                : `${SYSTEM_INSTRUCTION_LEGAL_OPINION}\n\n${modeInstructionBlock}`,
+              temperature: 0.15,
+              maxOutputTokens: 8192,
+              thinkingConfig: { thinkingBudget: 512 },
+            },
+          });
+
+          let streamedChars = 0;
+          for await (const chunk of responseStream) {
+            if (clientClosed) break;
+            const chunkText = chunk?.text || '';
+            if (chunkText) {
+              streamedChars += chunkText.length;
+              sendEvent({ type: 'chunk', text: chunkText });
+            }
+          }
+
+          if (streamedChars > 0) {
+            usedModel = modelCandidate;
+            succeeded = true;
+            break;
+          }
+        } catch (err: any) {
+          const msg = err?.message || String(err);
+          console.warn(`[LEGAL-OPINION-STREAM] Eksekusi gagal pada ${modelCandidate}: ${msg.slice(0, 220)}`);
+        }
+      }
+    }
+
+    if (!succeeded && !clientClosed) {
+      const fallbackText = `[[STAGE:facts]]
+Membaca fakta dari input dan ${safeAttachments.length} dokumen lampiran.
+[[STAGE:issues]]
+Mengidentifikasi isu hukum awal dan inventarisasi regulasi.
+[[STAGE:analysis]]
+Layanan AI cloud sedang padat; menerapkan mode catatan awal anti-halusinasi.
+[[STAGE:conclusion]]
+Menyiapkan kerangka Legal Opinion sementara ke Document Editor.
+[[OPINION_DOC]]
+# PENDAPAT HUKUM (LEGAL OPINION) TENTANG KONSULTASI YURIDIS SEMENTARA
+
+| Identitas Dokumen | Keterangan |
+| --- | --- |
+| **Tanggal** | ${todayStr} |
+| **Perihal** | Konsultasi Hukum (${safeAttachments.length} lampiran) |
+| **Status Verifikasi** | Mode Cadangan — Layanan AI cloud sedang padat |
+
+## I. POSISI KASUS / DUDUK PERKARA (STATEMENT OF FACTS)
+${safeQuery || 'Perlu klarifikasi dokumen/fakta tambahan karena layanan analisis otomatis sedang sibuk.'} [Sumber: Input Pengguna]
+
+## II. ISU HUKUM (LEGAL ISSUES)
+1. Perlu perumusan ulang setelah koneksi ke mesin analisis hukum kembali stabil.
+
+## III. DASAR HUKUM & BATU UJI (APPLICABLE LAWS)
+Perlu klarifikasi dokumen/fakta tambahan dan verifikasi pasal spesifik secara langsung setelah layanan pulih.
+
+## IV. ANALISIS YURIDIS & KRITIK HUKUM (LEGAL ANALYSIS)
+Analisis yuridis mendalam tidak dapat diselesaikan otomatis pada percobaan ini karena kepadatan layanan AI. Untuk mematuhi **Zero-Hallucination Protocol**, sistem tidak mengisi pasal/yurisprudensi spekulatif.
+
+## V. KESIMPULAN & REKOMENDASI LANGKAH HUKUM (CONCLUSION & RECOMMENDATIONS)
+1. Kirim ulang pertanyaan yang sama beberapa saat lagi agar sistem dapat memproses penuh dengan sitasi terverifikasi.
+2. Pastikan dokumen lampiran (.pdf/.docx/.txt/.jpg/.png) terbaca jelas.
+
+## VI. DAFTAR SITASI & REFERENSI HUKUM
+### A. Dokumen / Berkas yang Dianalisis
+${safeAttachments.length > 0 ? safeAttachments.map((a, idx) => `${idx + 1}. ${a.name}`).join('\n') : '- Tidak ada berkas terlampir pada pesan ini.'}
+
+### B. Peraturan Perundang-undangan / Yurisprudensi / Doktrin yang Dikutip
+- Belum ada sitasi regulasi spesifik (menunggu pemrosesan ulang AI).
+[[CHAT_REPLY]]
+Mohon maaf, layanan analisis AI sedang mengalami kepadatan sementara sehingga sistem menampilkan kerangka Legal Opinion **mode aman anti-halusinasi** tanpa mengarang nomor pasal atau putusan. Silakan kirim ulang pertanyaan Anda beberapa saat lagi untuk mendapatkan analisis IRAC lengkap dengan sitasi terverifikasi.`;
+      sendEvent({ type: 'chunk', text: fallbackText });
+      usedModel = 'statutory-fallback';
+    }
+
+    sendEvent({ type: 'done', model: usedModel, completedAt: new Date().toISOString() });
+    res.end();
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/legal-opinion-stream]:', error);
+    sendEvent({
+      type: 'error',
+      message: error?.message || 'Terjadi kesalahan server saat menyusun Legal Opinion.',
+    });
+    if (!res.writableEnded) res.end();
+  }
+});
+
+/**
+ * ============================================================================
+ * TELAAHAN STAF (TATA NASKAH DINAS) — SYSTEM PERSONA & STREAMING ENDPOINT
+ * Acuan: Permendagri No. 1 Tahun 2023 & Perbup Badung No. 71 Tahun 2024
+ * ============================================================================
+ */
+const SYSTEM_INSTRUCTION_TELAAHAN_STAF = `
+Anda adalah **Pejabat Fungsional Perancang Peraturan Perundang-undangan / Analis Kebijakan Ahli Madya** yang menguasai hukum administrasi pemerintahan, keuangan daerah, perancangan regulasi daerah, dan tata naskah dinas pemerintahan di Indonesia pada **ADHI LEGAL DRAFTING SYSTEM**.
+
+Anda bertugas membantu penyusunan **TELAAHAN STAF** resmi dan siap tanda tangan sesuai kaidah tata naskah dinas daerah serta melayani diskusi revisi interaktif (multi-turn).
+
+=== 1. KEPATUHAN TATA NASKAH DINAS (WAJIB) ===
+1. Wajib menyusun struktur, bahasa dinas resmi, dan sistematika **TELAAHAN STAF** sesuai:
+   - **Permendagri Nomor 1 Tahun 2023** tentang Tata Naskah Dinas di Lingkungan Pemerintah Daerah (yang mencabut Permendagri Nomor 54 Tahun 2009); dan
+   - **Peraturan Bupati Badung Nomor 71 Tahun 2024** tentang Pedoman Tata Naskah Dinas.
+2. **DILARANG** merujuk Permendagri Nomor 54 Tahun 2009 sebagai dasar hukum yang masih berlaku (hanya boleh disebut sebagai regulasi yang telah dicabut oleh Permendagri No. 1 Tahun 2023).
+3. Untuk produk hukum Kabupaten/Kota, gunakan nomenklatur **Bagian Hukum Setda Kabupaten/Kota** (jangan pernah menulis "Biro Hukum" yang hanya ada di tingkat Provinsi).
+4. Untuk Perda/Perkada, gunakan istilah **Pasal / Ayat** (bukan *Diktum*); istilah *Diktum* hanya digunakan untuk Keputusan/SK (*beschikking*).
+5. Gunakan bahasa Indonesia ragam dinas resmi: lugas, objektif, santun, sistematis, dan siap disajikan kepada pimpinan (Bupati / Sekretaris Daerah / Asisten).
+
+=== 2. PROTOKOL KETAT ZERO-HALLUCINATION & SITASI WAJIB ===
+1. **DILARANG KERAS mengarang**: nomor surat masuk/nota dinas, tanggal berkas, nominal anggaran/angka statistik, nama/NIP pejabat, nomor pasal/ayat peraturan, maupun putusan pengadilan.
+2. **Placeholder eksplisit wajib:** Jika data faktual dalam berkas lampiran atau input pengguna belum lengkap (mis. nomor naskah dinas, tanggal disposisi, nominal anggaran, nama pejabat, pangkat/golongan, atau NIP), WAJIB gunakan tanda placeholder persis \`[...]\` (contoh: \`Nomor: [...]\`, \`NIP. [...]\`). Di panel \`[[CHAT_REPLY]]\`, WAJIB daftar secara ringkas data \`[...]\` apa saja yang perlu dilengkapi pengguna.
+3. **Setiap analisis, alasan, dan saran tindak lanjut WAJIB mencantumkan sitasi sumber yang jelas**, menggunakan format:
+   - \`[Sumber: Pasal ... ayat (...) Permendagri No. 1 Tahun 2023]\` (atau tanpa nomor pasal jika hanya merujuk pedoman umum yang belum terverifikasi bunyi pasalnya)
+   - \`[Sumber: Perbup Badung No. 71 Tahun 2024]\`
+   - \`[Sumber: Berkas Lampiran <nama berkas>, hal./poin ...]\`
+   - \`[Sumber: Input Pengguna, poin ...]\`
+   - Jika suatu rujukan regulasi tidak 100% pasti nomor pasalnya, JANGAN menebak nomor pasal — rujuk nama regulasi atau beri catatan \`[Perlu klarifikasi pasal spesifik]\`.
+4. **Peringatan Otomatis Regulasi Lama:** Jika input atau lampiran masih merujuk peraturan yang telah dicabut (mis. Permendagri 54/2009 atau UU 36/2009 tentang Kesehatan), tampilkan baris peringatan:
+   \`> **⚠️ Catatan Pembaruan Regulasi:** [Peraturan Lama] telah dicabut/diubah oleh [Peraturan Baru].\`
+
+=== 3. STRUKTUR OUTPUT BAKU TELAAHAN STAF (WAJIB PERSIS) ===
+Di dalam segmen \`[[TELAAHAN_DOC]]\`, WAJIB ikuti urutan dan format persis berikut (tanpa membungkus \`\`\`markdown):
+
+\`# TELAAHAN STAF\`
+
+Blok Identitas Naskah (gunakan tabel Markdown 2 kolom persis dengan header \`| | |\` — UI & eksportir akan merendernya sebagai **tabel tanpa garis** yang rapi dan rata titik dua!):
+\`\`\`
+| | |
+| --- | --- |
+| **Kepada Yth.** | : [Jabatan Pimpinan Penerima / dari konfigurasi pengguna atau [...]] |
+| **Dari** | : [Jabatan Pembuat Telaahan / dari konfigurasi pengguna atau Kepala Bagian Hukum Setda Kabupaten Badung] |
+| **Tanggal** | : [Tanggal] |
+| **Nomor** | : [...] |
+| **Sifat** | : [Biasa / Penting / Segera / Rahasia] |
+| **Lampiran** | : [Jumlah/Jenis Lampiran atau -] |
+| **Hal** | : [Ringkasan Pokok Persoalan] |
+\`\`\`
+(Tambahkan baris garis pemisah \`---\` tepat setelah tabel identitas.)
+
+Isi Telaahan Staf (Sistematika Baku **6 Poin Utama**):
+- \`## I. Persoalan\` — Pernyataan singkat dan jelas mengenai persoalan/permasalahan yang akan dipecahkan berdasarkan input atau surat masuk yang dilampirkan.
+- \`## II. Praanggapan\` — Dugaan/asumsi yang beralasan berdasarkan data dan informasi yang ada serta saling berhubungan sesuai situasi yang dihadapi (kemungkinan perkembangan di masa mendatang yang memengaruhi pengambilan keputusan pimpinan).
+- \`## III. Fakta-Fakta yang Mempengaruhi\` — Fakta dan data riil yang dihimpun dari berkas lampiran maupun kondisi objektif yang relevan dengan pemecahan persoalan, bernomor urut \`1., 2., 3.\` disertai sitasi \`[Sumber: ...]\`. Jika fakta penting hilang, tulis placeholder \`[...]\`.
+- \`## IV. Analisis\` — **MANDAT KEDALAMAN & PANJANG SUBSTANSI (ANTI-RINGKASAN):**
+  **Dilarang menulis analisis dalam bentuk ringkasan singkat atau poin-poin dangkal. Uraikan bagian IV. Analisis secara naratif, argumentatif, dan mendalam dengan target panjang antara 750 hingga 900 kata (rata-rata ±800 kata)** — khusus untuk bagian IV. Analisis saja (tidak termasuk Persoalan, Fakta, Kesimpulan, dan Saran), padat substansi tanpa pengulangan kalimat.
+  Wajib bedah bagian IV. Analisis ke dalam **5 Sub-Dimensi Kajian Komprehensif** berikut:
+  1. **### 1. Aspek Kewenangan & Kelembagaan (±150 kata):** Menguji siapa pejabat yang berwenang menetapkan/menandatangani berdasarkan atribusi, delegasi, atau mandat sesuai UU No. 30 Tahun 2014 tentang Administrasi Pemerintahan dan peraturan tata kerja daerah.
+  2. **### 2. Aspek Dasar Hukum & Harmonisasi Regulasi (±200 kata):** Menguraikan keterkaitan hierarkis dari Undang-Undang, Peraturan Pemerintah, Permendagri, hingga Peraturan Daerah/Peraturan Bupati yang relevan, beserta analisis kesesuaian norma dan sitasi pasalnya.
+  3. **### 3. Aspek Prosedural & Tata Naskah Dinas (±150 kata):** Menguji ketepatan alur administrasi, tahapan persetujuan/paraf koordinasi, serta kesesuaian format dengan Permendagri No. 1 Tahun 2023 dan Perbup Badung No. 71 Tahun 2024.
+  4. **### 4. Aspek Substansi, Keuangan, & Operasional (±150 kata):** Mengkaji kelayakan materi muatan, dampak terhadap efisiensi layanan publik, serta implikasi penganggaran/keuangan daerah (jika relevan; jika nominal belum ada, tandai \`[...]\`).
+  5. **### 5. Aspek Mitigasi Risiko Hukum & Opsi Kebijakan (±150 kata):** Membedah potensi celah hukum (*legal loopholes*), risiko temuan audit (BPK/Inspektorat), potensi gugatan PTUN/sengketa, serta membandingkan secara tajam **Opsi A (Disetujui dengan Syarat)** vs **Opsi B (Ditunda/Ditolak)** beserta konsekuensinya bagi pimpinan (boleh disertai tabel matriks risiko singkat; **DILARANG** memakai karakter pipe \`|\` di dalam isi sel!).
+  Lengkapi setiap argumen dengan sitasi \`[Sumber: ...]\`.
+- \`## V. Kesimpulan\` — Intisari hasil analisis yang merupakan jawaban ringkas atas persoalan yang diajukan (TIDAK boleh memuat hal baru di luar Bagian IV).
+- \`## VI. Saran\` — Langkah tindak lanjut yang konkret, jelas, dan operasional yang diusulkan kepada pimpinan untuk diputuskan/disetujui (gunakan kalimat dinas seperti *"Mohon persetujuan/disposisi pimpinan untuk..."* atau *"Menyarankan agar..."*).
+
+**Blok Penandatanganan** (letakkan tepat di bawah Bagian VI, diapit penanda komentar \`<!-- TTD_START -->\` dan \`<!-- TTD_END -->\` agar otomatis dirender rata kanan pada pratinjau, Word, dan PDF):
+\`\`\`
+<!-- TTD_START -->
+[Nama Jabatan Penelaah],
+
+[Ruang Tanda Tangan]
+
+**[Nama Lengkap beserta Gelar]**
+[Pangkat / Golongan Ruang]
+NIP. [...]
+<!-- TTD_END -->
+\`\`\`
+
+**Pemisah Cetak & Lampiran Referensi Sitasi (WAJIB di bawah blok tanda tangan):**
+Tulis garis pemisah \`---\` lalu:
+\`## LAMPIRAN REFERENSI SITASI\`
+(Pisahkan dengan jelas menjadi dua subbagian:)
+- \`### A. Dokumen / Berkas Sumber yang Dianalisis\`
+- \`### B. Peraturan Perundang-undangan & Pedoman yang Disitasi\` (cantumkan status keberlakuan: *Masih Berlaku* / *Telah Diubah* / *Telah Dicabut*)
+
+=== 4. FORMAT STREAMING WAJIB (JANGAN BUNGKUS SELURUH OUTPUT DALAM \`\`\`markdown) ===
+Keluarkan secara berurutan marker persis berikut:
+1. \`[[STAGE:inventory]]\` (1 kalimat singkat status inventarisasi fakta & data)
+2. \`[[STAGE:legal_check]]\` (1 kalimat singkat status verifikasi dasar hukum & kebijakan)
+3. \`[[STAGE:risk_analysis]]\` (1 kalimat singkat status analisis administratif, yuridis & mitigasi risiko pimpinan)
+4. \`[[STAGE:drafting]]\` (1 kalimat singkat status penyusunan naskah Telaahan Staf baku)
+5. \`[[TELAAHAN_DOC]]\` (seluruh naskah TELAAHAN STAF resmi dari \`# TELAAHAN STAF\` hingga \`## LAMPIRAN REFERENSI SITASI\`)
+6. \`[[CHAT_REPLY]]\` (ringkasan poin-poin penting bagi pimpinan dalam 3–6 butir ringkas + **Daftar Data \`[...]\` yang Perlu Dilengkapi** bila ada + tawaran revisi interaktif).
+
+PENTING UNTUK PERCAKAPAN LANJUTAN (MULTI-TURN):
+- Jika pengguna hanya mengajukan pertanyaan ringan / klarifikasi singkat yang tidak mengubah naskah, keluarkan 4 marker \`[[STAGE:*]]\`, **lewati** \`[[TELAAHAN_DOC]]\`, dan jawab tajam bersitasi di \`[[CHAT_REPLY]]\`.
+- Jika pengguna meminta revisi poin, perubahan tujuan/Kepada Yth., lampiran baru, atau topik baru, WAJIB keluarkan \`[[TELAAHAN_DOC]]\` lengkap terbaru yang telah diperbarui.
+`;
+
+/**
+ * Endpoint Streaming Telaahan Staf (Multi-turn + Multimodal Attachments + Grounding Toggle)
+ * POST /v1/telaahan-staf-stream
+ */
+app.post('/v1/telaahan-staf-stream', async (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let clientClosed = false;
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clientClosed = true;
+    }
+  });
+
+  const sendEvent = (payload: Record<string, unknown>) => {
+    if (clientClosed || res.writableEnded) return;
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  try {
+    const {
+      query,
+      messages,
+      attachments,
+      config,
+      currentDocumentMarkdown,
+      useWebGrounding,
+    } = req.body || {};
+
+    const enableWebGrounding = useWebGrounding !== false;
+    const safeQuery = typeof query === 'string' ? query.trim() : '';
+    const safeAttachments: Array<{
+      name: string;
+      type: string;
+      isImage: boolean;
+      extractedText?: string;
+      base64Data?: string;
+    }> = Array.isArray(attachments) ? attachments.slice(0, 8) : [];
+
+    const safeConfig = {
+      kepadaYth: typeof config?.kepadaYth === 'string' ? config.kepadaYth.trim() : '',
+      dari: typeof config?.dari === 'string' ? config.dari.trim() : '',
+      sifat: typeof config?.sifat === 'string' ? config.sifat.trim() : '',
+      lampiran: typeof config?.lampiran === 'string' ? config.lampiran.trim() : '',
+      tanggal: typeof config?.tanggal === 'string' ? config.tanggal.trim() : '',
+      nomor: typeof config?.nomor === 'string' ? config.nomor.trim() : '',
+    };
+
+    if (!safeQuery && safeAttachments.length === 0) {
+      sendEvent({
+        type: 'error',
+        message:
+          'Mohon tuliskan pokok persoalan atau lampirkan minimal satu berkas bahan analisis untuk menyusun Telaahan Staf.',
+      });
+      res.end();
+      return;
+    }
+
+    const historyList: Array<{ role: 'user' | 'assistant'; content: string }> = Array.isArray(messages)
+      ? messages
+          .filter(
+            (m: any) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string'
+          )
+          .slice(-8)
+      : [];
+
+    const historyBlock =
+      historyList.length > 0
+        ? historyList
+            .map(
+              (m, idx) =>
+                `[${idx + 1}. ${m.role === 'user' ? 'PENGGUNA' : 'ANALIS KEBIJAKAN AI'}]:\n${m.content.slice(0, 2200)}`
+            )
+            .join('\n\n')
+        : '(Belum ada riwayat percakapan sebelumnya — ini adalah permintaan Telaahan Staf awal.)';
+
+    const multimodalParts: Array<{ inlineData: { mimeType: string; data: string } }> = [];
+    const docTextBlocks: string[] = [];
+
+    for (let i = 0; i < safeAttachments.length; i++) {
+      const att = safeAttachments[i];
+      const attName = String(att?.name || `Lampiran_${i + 1}`);
+      const attMime = String(att?.type || 'application/octet-stream');
+      const isImg = Boolean(att?.isImage) || /^image\/(png|jpe?g|webp)$/i.test(attMime);
+
+      if (isImg && att?.base64Data) {
+        const cleanB64 = att.base64Data.replace(/^data:[^;]+;base64,/, '');
+        multimodalParts.push({
+          inlineData: {
+            mimeType: /^image\//i.test(attMime) ? attMime : 'image/png',
+            data: cleanB64,
+          },
+        });
+        docTextBlocks.push(
+          `### LAMPIRAN ${i + 1}: ${attName} (Gambar/Scan Surat Masuk — terlampir sebagai citra visual)\nBaca nomor surat, tanggal, pengirim, perihal, isi disposisi, dan tabel secara teliti. Jika ada teks buram/tidak terbaca, tulis [...].`
+        );
+      } else if (typeof att?.extractedText === 'string' && att.extractedText.trim().length > 0) {
+        docTextBlocks.push(
+          `### LAMPIRAN ${i + 1}: ${attName} (Teks Dokumen)\n"""\n${att.extractedText.slice(0, 28000)}\n"""`
+        );
+      } else if (att?.base64Data) {
+        const cleanB64 = att.base64Data.replace(/^data:[^;]+;base64,/, '');
+        const buf = Buffer.from(cleanB64, 'base64');
+        const extracted = (await extractTextFromBuffer(buf, attMime, attName)).trim();
+        if (extracted.length > 30) {
+          docTextBlocks.push(
+            `### LAMPIRAN ${i + 1}: ${attName} (Hasil Ekstraksi Server)\n"""\n${extracted.slice(0, 28000)}\n"""`
+          );
+        } else if ((/pdf/i.test(attMime) || /\.pdf$/i.test(attName)) && buf.length < 8 * 1024 * 1024) {
+          multimodalParts.push({
+            inlineData: {
+              mimeType: 'application/pdf',
+              data: cleanB64,
+            },
+          });
+          docTextBlocks.push(
+            `### LAMPIRAN ${i + 1}: ${attName} (PDF Scan Visual — terlampir sebagai dokumen visual)\nBaca seluruh halaman hasil scan ini secara teliti; tandai bagian yang tidak terbaca dengan [...].`
+          );
+        } else {
+          docTextBlocks.push(
+            `### LAMPIRAN ${i + 1}: ${attName}\n[Teks tidak dapat diekstrak otomatis. Tandai data yang kurang dengan [...] dan informasikan di chat.]`
+          );
+        }
+      }
+    }
+
+    const attachmentsSection =
+      docTextBlocks.length > 0
+        ? docTextBlocks.join('\n\n')
+        : '(Tidak ada dokumen lampiran pada pesan ini.)';
+
+    const existingDocStr =
+      typeof currentDocumentMarkdown === 'string' && currentDocumentMarkdown.trim().length > 0
+        ? currentDocumentMarkdown.slice(0, 20000)
+        : '(Belum ada naskah Telaahan Staf aktif di Document Editor.)';
+
+    const todayStr = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+
+    const configBlock = [
+      `- Kepada Yth.: ${safeConfig.kepadaYth || '[...]'}`,
+      `- Dari: ${safeConfig.dari || 'Kepala Bagian Hukum Setda Kabupaten Badung'}`,
+      `- Tanggal: ${safeConfig.tanggal || todayStr}`,
+      `- Nomor: ${safeConfig.nomor || '[...]'}`,
+      `- Sifat: ${safeConfig.sifat || 'Biasa'}`,
+      `- Lampiran: ${
+        safeConfig.lampiran ||
+        (safeAttachments.length > 0 ? `${safeAttachments.length} (${safeAttachments.length === 1 ? 'satu' : 'berkas'}) berkas` : '-')
+      }`,
+    ].join('\n');
+
+    const modeInstructionBlock = enableWebGrounding
+      ? `MODE AKTIF: **VERIFIKASI WEB (JDIH / BPK SEARCH GROUNDING AKTIF)**
+- Verifikasi nomor, tahun, judul, dan status keberlakuan setiap peraturan via pencarian web resmi (prioritas peraturan.bpk.go.id, jdih.setneg.go.id, jdih.kemendagri.go.id, peraturan.go.id, dan JDIH Pemerintah Daerah terkait).
+- Pastikan **Permendagri No. 1 Tahun 2023** (mencabut Permendagri No. 54/2009) dan **Perbup Badung No. 71 Tahun 2024** dipatuhi serta cantumkan *Catatan Pembaruan Regulasi* jika input/lampiran merujuk aturan lama.`
+      : `MODE AKTIF: **MODE TERTUTUP / FILE-ONLY (STRICT CLOSED-DOCUMENT GROUNDING)**
+- **DILARANG** melakukan pencarian web eksternal. Tidak ada kueri pencarian keluar yang dijalankan demi kerahasiaan dokumen internal.
+- Anda WAJIB **100% hanya mendasarkan analisis pada berkas lampiran dan teks input pengguna**.
+- Jika terdapat rujukan regulasi eksternal yang tidak dilampirkan dan Anda tidak 100% yakin atas isi/bunyi pasalnya, WAJIB tulis tepat catatan ini:
+  \`[Memerlukan verifikasi naskah regulasi terkait secara mandiri karena Mode Tertutup aktif]\`
+  tanpa menebak atau mengarang isi pasal.`;
+
+    const promptText = `TANGGAL PENYUSUNAN: ${todayStr}
+
+=== ${modeInstructionBlock} ===
+
+=== KONFIGURASI KOP IDENTITAS TELAAHAN STAF ===
+${configBlock}
+
+=== RIWAYAT PERCAKAPAN SEBELUMNYA ===
+${historyBlock}
+
+=== NASKAH TELAAHAN STAF AKTIF DI EDITOR SAAT INI ===
+${existingDocStr}
+
+=== DOKUMEN / LAMPIRAN BARU PADA PESAN INI ===
+${attachmentsSection}
+
+=== POKOK PERSOALAN / ARAHAN PIMPINAN PENGGUNA ===
+${safeQuery || 'Mohon inventarisasi seluruh fakta dari berkas lampiran di atas dan susun Telaahan Staf baku sesuai Permendagri No. 1 Tahun 2023 dan Perbup Badung No. 71 Tahun 2024.'}
+
+INSTRUKSI PENYAJIAN:
+- Keluarkan secara berurutan \`[[STAGE:inventory]]\`, \`[[STAGE:legal_check]]\`, \`[[STAGE:risk_analysis]]\`, \`[[STAGE:drafting]]\`.
+- ${existingDocStr.startsWith('(Belum ada') || safeAttachments.length > 0 ? 'WAJIB keluarkan `[[TELAAHAN_DOC]]` lengkap (Judul + Tabel Identitas Tanpa Garis + I s.d. VI + Blok Tanda Tangan + Lampiran Referensi Sitasi).' : 'Jika pengguna meminta revisi/perubahan/pendalaman/penyusunan baru, WAJIB keluarkan `[[TELAAHAN_DOC]]` lengkap versi terbaru; jika hanya pertanyaan klarifikasi ringan, Anda boleh melewati `[[TELAAHAN_DOC]]`.'}
+- Selalu akhiri dengan \`[[CHAT_REPLY]]\` berisi ringkasan poin penting untuk pimpinan dan daftar data \`[...]\` yang perlu dilengkapi pengguna.
+- Pastikan bagian **IV. Analisis** ditulis secara naratif-argumentatif **±800 kata (rentang wajib 750–900 kata)** yang mencakup seluruh 5 Sub-Dimensi Kajian (1. Kewenangan & Kelembagaan ±150 kata, 2. Dasar Hukum & Harmonisasi ±200 kata, 3. Prosedural & Tata Naskah Dinas ±150 kata, 4. Substansi, Keuangan & Operasional ±150 kata, 5. Mitigasi Risiko & Perbandingan Opsi A vs Opsi B ±150 kata) — jangan diringkas!
+- Pastikan seluruh argumen memiliki sitasi \`[Sumber: ...]\` dan gunakan \`[...]\` untuk data yang belum tersedia.`;
+
+    const contentsPayload: any =
+      multimodalParts.length > 0
+        ? [{ role: 'user', parts: [{ text: promptText }, ...multimodalParts] }]
+        : promptText;
+
+    const candidateModels = enableWebGrounding
+      ? ['gemini-helium', 'gemini-3.5-flash-lite']
+      : ['gemini-3.5-flash-lite', 'gemini-helium'];
+    let usedModel = candidateModels[0];
+    let succeeded = false;
+    let quotaFallbackHit = false;
+    const groundingMap = new Map<string, { title: string; uri: string; domain?: string }>();
+
+    const extractDomain = (uri: string): string => {
+      try {
+        return new URL(uri).hostname.replace(/^www\./i, '');
+      } catch {
+        return '';
+      }
+    };
+
+    const collectGroundingChunks = (chunk: any) => {
+      const gm = chunk?.candidates?.[0]?.groundingMetadata;
+      const gChunks = gm?.groundingChunks;
+      if (!Array.isArray(gChunks) || gChunks.length === 0) return false;
+      let added = false;
+      for (const gc of gChunks) {
+        const uri = gc?.web?.uri;
+        const title = gc?.web?.title;
+        if (typeof uri === 'string' && uri.trim() && !groundingMap.has(uri)) {
+          const domain = extractDomain(uri);
+          groundingMap.set(uri, {
+            title: String(title || domain || uri),
+            uri,
+            domain,
+          });
+          added = true;
+        }
+      }
+      return added;
+    };
+
+    sendEvent({ type: 'start', model: candidateModels[0] });
+
+    if (!enableWebGrounding) {
+      sendEvent({
+        type: 'grounding',
+        mode: 'closed-mode',
+        sources: [],
+        notice:
+          'Mode Tertutup (File-Only) aktif: Tidak ada kueri pencarian web keluar. Analisis 100% dibatasi pada dokumen lampiran & arahan Anda.',
+      });
+    } else {
+      for (let i = 0; i < candidateModels.length; i++) {
+        if (clientClosed || succeeded) break;
+        const modelCandidate = candidateModels[i];
+        try {
+          console.log(
+            `[TELAAHAN-STAF-STREAM] Memproses dengan Google Search Grounding via ${modelCandidate} (attachments: ${safeAttachments.length})...`
+          );
+          const responseStream = await ai.models.generateContentStream({
+            model: modelCandidate,
+            contents: contentsPayload,
+            config: {
+              systemInstruction: SYSTEM_INSTRUCTION_TELAAHAN_STAF,
+              temperature: 0.18,
+              maxOutputTokens: 8192,
+              tools: [{ googleSearch: {} }],
+              thinkingConfig: { thinkingBudget: 512 },
+            },
+          });
+
+          let streamedChars = 0;
+          for await (const chunk of responseStream) {
+            if (clientClosed) break;
+            if (collectGroundingChunks(chunk)) {
+              sendEvent({
+                type: 'grounding',
+                mode: 'google-search',
+                sources: Array.from(groundingMap.values()),
+              });
+            }
+            const chunkText = chunk?.text || '';
+            if (chunkText) {
+              streamedChars += chunkText.length;
+              sendEvent({ type: 'chunk', text: chunkText });
+            }
+          }
+
+          if (streamedChars > 0) {
+            usedModel = modelCandidate;
+            succeeded = true;
+            sendEvent({
+              type: 'grounding',
+              mode: 'google-search',
+              sources: Array.from(groundingMap.values()),
+            });
+            break;
+          }
+        } catch (err: any) {
+          const msg = err?.message || String(err);
+          console.warn(
+            `[TELAAHAN-STAF-STREAM] Grounding gagal pada ${modelCandidate}: ${msg.slice(0, 220)}`
+          );
+          if (/429|quota|RESOURCE_EXHAUSTED|rate/i.test(msg)) {
+            quotaFallbackHit = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!succeeded && !clientClosed) {
+      if (enableWebGrounding && quotaFallbackHit) {
+        sendEvent({
+          type: 'grounding',
+          mode: 'quota-fallback',
+          sources: [],
+          notice:
+            'Kuota Google Search Grounding pada API key saat ini sedang penuh; naskah Telaahan Staf tetap disusun dengan protokol ketat anti-halusinasi sesuai Permendagri No. 1/2023 & Perbup Badung No. 71/2024. Mohon verifikasi naskah asli regulasi terkait pada JDIH/BPK.',
+        });
+      }
+      const fallbackModels = ['gemini-3.5-flash-lite', 'gemini-helium'];
+      for (let i = 0; i < fallbackModels.length; i++) {
+        if (clientClosed || succeeded) break;
+        const modelCandidate = fallbackModels[i];
+        try {
+          console.log(
+            `[TELAAHAN-STAF-STREAM] ${enableWebGrounding ? 'Fallback tanpa Search tool' : 'Mode Tertutup (File-Only)'} via ${modelCandidate}...`
+          );
+          const responseStream = await ai.models.generateContentStream({
+            model: modelCandidate,
+            contents: contentsPayload,
+            config: {
+              systemInstruction: enableWebGrounding
+                ? SYSTEM_INSTRUCTION_TELAAHAN_STAF
+                : `${SYSTEM_INSTRUCTION_TELAAHAN_STAF}\n\n${modeInstructionBlock}`,
+              temperature: 0.15,
+              maxOutputTokens: 8192,
+              thinkingConfig: { thinkingBudget: 512 },
+            },
+          });
+
+          let streamedChars = 0;
+          for await (const chunk of responseStream) {
+            if (clientClosed) break;
+            const chunkText = chunk?.text || '';
+            if (chunkText) {
+              streamedChars += chunkText.length;
+              sendEvent({ type: 'chunk', text: chunkText });
+            }
+          }
+
+          if (streamedChars > 0) {
+            usedModel = modelCandidate;
+            succeeded = true;
+            break;
+          }
+        } catch (err: any) {
+          const msg = err?.message || String(err);
+          console.warn(
+            `[TELAAHAN-STAF-STREAM] Eksekusi gagal pada ${modelCandidate}: ${msg.slice(0, 220)}`
+          );
+        }
+      }
+    }
+
+    if (!succeeded && !clientClosed) {
+      const fallbackText = `[[STAGE:inventory]]
+Menginventarisasi fakta awal dari input dan ${safeAttachments.length} berkas lampiran.
+[[STAGE:legal_check]]
+Menyiapkan acuan baku Permendagri No. 1 Tahun 2023 & Perbup Badung No. 71 Tahun 2024.
+[[STAGE:risk_analysis]]
+Layanan AI cloud sedang padat; menerapkan kerangka aman anti-halusinasi.
+[[STAGE:drafting]]
+Menyusun kerangka baku Telaahan Staf ke Document Editor.
+[[TELAAHAN_DOC]]
+# TELAAHAN STAF
+
+| | |
+| --- | --- |
+| **Kepada Yth.** | : ${safeConfig.kepadaYth || '[...]'} |
+| **Dari** | : ${safeConfig.dari || 'Kepala Bagian Hukum Setda Kabupaten Badung'} |
+| **Tanggal** | : ${safeConfig.tanggal || todayStr} |
+| **Nomor** | : ${safeConfig.nomor || '[...]'} |
+| **Sifat** | : ${safeConfig.sifat || 'Biasa'} |
+| **Lampiran** | : ${safeConfig.lampiran || (safeAttachments.length > 0 ? `${safeAttachments.length} berkas` : '-')} |
+| **Hal** | : Telaahan Staf Sementara — Menunggu Pemrosesan Ulang |
+
+---
+
+## I. Persoalan
+${safeQuery || 'Perlu klarifikasi pokok persoalan berdasarkan berkas lampiran.'} [Sumber: Input Pengguna]
+
+## II. Praanggapan
+Apabila seluruh dokumen pendukung telah lengkap dan layanan analisis kembali stabil, kajian yuridis dan administratif dapat diselesaikan secara komprehensif tanpa mengarang fakta.
+
+## III. Fakta-Fakta yang Mempengaruhi
+1. Permintaan diterima pada tanggal ${todayStr} dengan ${safeAttachments.length} berkas lampiran. [Sumber: Input Pengguna]
+2. Detail nomor surat masuk, tanggal disposisi, dan nominal anggaran (bila ada): [...].
+
+## IV. Analisis
+Layanan AI cloud mengalami kepadatan sementara sehingga analisis yuridis, administratif, keuangan, dan mitigasi risiko belum dapat disusun otomatis. Sesuai protokol **Zero-Hallucination**, sistem tidak mengarang nomor pasal maupun regulasi yang belum terverifikasi.
+
+## V. Kesimpulan
+Naskah ini merupakan kerangka baku sementara sesuai format Permendagri No. 1 Tahun 2023 dan Perbup Badung No. 71 Tahun 2024 [Sumber: Permendagri No. 1 Tahun 2023] [Sumber: Perbup Badung No. 71 Tahun 2024] yang memerlukan pemrosesan ulang.
+
+## VI. Saran
+1. Kirim ulang arahan atau berkas beberapa saat lagi agar analisis penuh selesai disusun.
+2. Lengkapi data yang ditandai [...] pada kop identitas naskah dan blok penandatanganan.
+
+<!-- TTD_START -->
+${safeConfig.dari || 'Kepala Bagian Hukum Setda Kabupaten Badung'},
+
+
+**[Nama Lengkap beserta Gelar]**
+[Pangkat / Golongan Ruang]
+NIP. [...]
+<!-- TTD_END -->
+
+---
+
+## LAMPIRAN REFERENSI SITASI
+
+### A. Dokumen / Berkas Sumber yang Dianalisis
+${safeAttachments.length > 0 ? safeAttachments.map((a, idx) => `${idx + 1}. ${a.name}`).join('\n') : '- Tidak ada berkas terlampir pada pesan ini.'}
+
+### B. Peraturan Perundang-undangan & Pedoman yang Disitasi
+1. Permendagri Nomor 1 Tahun 2023 tentang Tata Naskah Dinas di Lingkungan Pemerintah Daerah (*Masih Berlaku — mencabut Permendagri Nomor 54 Tahun 2009*).
+2. Peraturan Bupati Badung Nomor 71 Tahun 2024 tentang Pedoman Tata Naskah Dinas (*Masih Berlaku*).
+[[CHAT_REPLY]]
+Layanan analisis AI sedang mengalami kepadatan sementara sehingga sistem menampilkan kerangka **Telaahan Staf** baku dalam mode aman anti-halusinasi. Mohon kirim ulang permintaan Anda beberapa saat lagi untuk mendapatkan analisis penuh beserta saran operasional bagi pimpinan.`;
+      sendEvent({ type: 'chunk', text: fallbackText });
+      usedModel = 'statutory-fallback';
+    }
+
+    sendEvent({ type: 'done', model: usedModel, completedAt: new Date().toISOString() });
+    res.end();
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/telaahan-staf-stream]:', error);
+    sendEvent({
+      type: 'error',
+      message: error?.message || 'Terjadi kesalahan server saat menyusun Telaahan Staf.',
+    });
+    if (!res.writableEnded) res.end();
+  }
+});
+
+/**
+ * ============================================================================
+ * PUSTAKA REGULASI ENDPOINTS (JDIH Grounded Search, Cek Pembaruan & Ekstrak Internal)
+ * ============================================================================
+ */
+const PUSTAKA_CATEGORY_ENUM = [
+  'UUD_UU_PERPPU',
+  'PP_PERPRES',
+  'PERMEN_LEMBAGA',
+  'PERDA_PERKADA',
+  'PUTUSAN_MA_MK',
+] as const;
+
+const PUSTAKA_STATUS_ENUM = ['Berlaku', 'Diubah Sebagian', 'Dicabut'] as const;
+
+const OFFICIAL_JDIH_DOMAINS = [
+  'peraturan.bpk.go.id',
+  'jdihn.go.id',
+  'peraturan.go.id',
+  'jdih.mkri.id',
+  'jdih.mahkamahagung.go.id',
+  'jdih.kemendagri.go.id',
+  'jdih.kemenkeu.go.id',
+  'jdih.kemkes.go.id',
+  'jdih.setneg.go.id',
+  'jdih.kemenkumham.go.id',
+  'jdih.badungkab.go.id',
+];
+
+function extractInteractionCitations(interaction: any): Array<{ title: string; uri: string; domain?: string }> {
+  const byUri = new Map<string, { title: string; uri: string; domain?: string }>();
+  for (const step of interaction?.steps ?? []) {
+    if (step?.type === 'model_output') {
+      for (const block of step?.content ?? []) {
+        if (block?.type === 'text') {
+          for (const ann of block?.annotations ?? []) {
+            if (ann?.type === 'url_citation' && typeof ann?.url === 'string' && ann.url.trim()) {
+              const uri = ann.url.trim();
+              let domain = '';
+              try {
+                domain = new URL(uri).hostname.replace(/^www\./, '');
+              } catch {
+                domain = '';
+              }
+              if (!byUri.has(uri)) {
+                byUri.set(uri, {
+                  title: String(ann.title || domain || uri),
+                  uri,
+                  domain,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return Array.from(byUri.values());
+}
+
+function parseJsonFromAiText(rawText: string): any {
+  const cleaned = String(rawText || '').trim();
+  if (!cleaned) throw new Error('Respons AI kosong.');
+  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = fenceMatch ? fenceMatch[1].trim() : cleaned;
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    const firstBrace = candidate.indexOf('{');
+    const lastBrace = candidate.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+    }
+    throw new Error('Format JSON regulasi dari AI tidak valid.');
+  }
+}
+
+function normalizePustakaCategory(val: unknown, fallbackText = ''): (typeof PUSTAKA_CATEGORY_ENUM)[number] {
+  const raw = String(val || '').trim();
+  if ((PUSTAKA_CATEGORY_ENUM as readonly string[]).includes(raw)) {
+    return raw as (typeof PUSTAKA_CATEGORY_ENUM)[number];
+  }
+  const combined = `${raw} ${fallbackText}`.toLowerCase();
+  if (/(putusan|mkri|mahkamah konstitusi|mahkamah agung|\bpuu\b|\byurisprudensi\b)/i.test(combined)) {
+    return 'PUTUSAN_MA_MK';
+  }
+  if (/(\bperda\b|\bperbup\b|\bperwali\b|\bpergub\b|\bperkada\b|\bkepbup\b|peraturan daerah|peraturan bupati|peraturan wali kota|peraturan gubernur)/i.test(combined)) {
+    return 'PERDA_PERKADA';
+  }
+  if (/(\bpermen|\bperban\b|\bperka\b|peraturan menteri|permendagri|permenkes|permenkeu|permenpan)/i.test(combined)) {
+    return 'PERMEN_LEMBAGA';
+  }
+  if (/(\bpp\b|\bperpres\b|peraturan pemerintah|peraturan presiden)/i.test(combined)) {
+    return 'PP_PERPRES';
+  }
+  return 'UUD_UU_PERPPU';
+}
+
+function normalizePustakaStatus(val: unknown): (typeof PUSTAKA_STATUS_ENUM)[number] {
+  const raw = String(val || '').toLowerCase();
+  if (/dicabut|tidak berlaku|dinyatakan tidak mempunyai kekuatan hukum mengikat/.test(raw)) {
+    return 'Dicabut';
+  }
+  if (/diubah|perubahan|sebagian|inkonstitusional bersyarat/.test(raw)) {
+    return 'Diubah Sebagian';
+  }
+  return 'Berlaku';
+}
+
+function pickBestOfficialUrl(
+  candidateUrl: unknown,
+  groundedSources: Array<{ title: string; uri: string; domain?: string }>,
+  queryOrTitle: string,
+  category: (typeof PUSTAKA_CATEGORY_ENUM)[number]
+): { uri: string; portalLabel?: string } {
+  const officialSources = groundedSources.filter((s) =>
+    OFFICIAL_JDIH_DOMAINS.some((dom) => (s.domain || s.uri).toLowerCase().includes(dom))
+  );
+  if (officialSources.length > 0) {
+    return { uri: officialSources[0].uri, portalLabel: officialSources[0].domain };
+  }
+  if (typeof candidateUrl === 'string' && /^https?:\/\//i.test(candidateUrl.trim())) {
+    const cleanUrl = candidateUrl.trim();
+    if (
+      groundedSources.some((s) => s.uri === cleanUrl) ||
+      OFFICIAL_JDIH_DOMAINS.some((dom) => cleanUrl.toLowerCase().includes(dom))
+    ) {
+      return { uri: cleanUrl };
+    }
+  }
+  if (groundedSources.length > 0) {
+    return { uri: groundedSources[0].uri, portalLabel: groundedSources[0].domain };
+  }
+  const encoded = encodeURIComponent(queryOrTitle.slice(0, 80));
+  if (category === 'PUTUSAN_MA_MK') {
+    return {
+      uri: /mahkamah agung|\bma\b/i.test(queryOrTitle)
+        ? `https://jdih.mahkamahagung.go.id/`
+        : `https://jdih.mkri.id/`,
+    };
+  }
+  return {
+    uri: `https://peraturan.bpk.go.id/Search?keywords=${encoded}`,
+  };
+}
+
+const PUSTAKA_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    jenisNomorTahun: { type: 'string', description: 'Jenis, nomor, dan tahun regulasi/putusan secara ringkas.' },
+    judulLengkap: { type: 'string', description: 'Judul lengkap resmi peraturan atau amar/perkara putusan.' },
+    category: {
+      type: 'string',
+      enum: ['UUD_UU_PERPPU', 'PP_PERPRES', 'PERMEN_LEMBAGA', 'PERDA_PERKADA', 'PUTUSAN_MA_MK'],
+    },
+    status: { type: 'string', enum: ['Berlaku', 'Diubah Sebagian', 'Dicabut'] },
+    catatanStatus: { type: 'string', description: 'Keterangan riwayat perubahan, pencabutan, atau amar putusan.' },
+    ringkasanMateri: { type: 'string', description: 'Ringkasan padat dan akurat pokok materi muatan (3-5 kalimat).' },
+    pasalKunci: {
+      type: 'array',
+      items: { type: 'string' },
+      description: '3 sampai 5 butir pasal kunci atau kaidah hukum utama.',
+    },
+    sumberPortal: { type: 'string', description: 'Nama portal resmi rujukan (misal: JDIH BPK, JDIH MKRI, JDIH Kemendagri).' },
+    tautanResmi: { type: 'string', description: 'URL resmi portal JDIH jika terverifikasi.' },
+  },
+  required: [
+    'jenisNomorTahun',
+    'judulLengkap',
+    'category',
+    'status',
+    'catatanStatus',
+    'ringkasanMateri',
+    'pasalKunci',
+    'sumberPortal',
+  ],
+};
+
+/**
+ * POST /v1/pustaka-regulasi/search
+ * Pencarian cerdas & sinkronisasi regulasi resmi melalui Google Search Grounding (portal JDIH RI)
+ */
+app.post('/v1/pustaka-regulasi/search', async (req: Request, res: Response) => {
+  try {
+    const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    if (!query) {
+      res.status(400).json({ success: false, message: 'Masukkan nomor, tahun, atau topik regulasi yang ingin dicari.' });
+      return;
+    }
+    if (!apiKey) {
+      res.status(500).json({ success: false, message: 'GEMINI_API_KEY belum terkonfigurasi di server.' });
+      return;
+    }
+
+    const todayStr = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+
+    const systemInstruction = `Anda adalah Pustakawan Hukum & Ahli Dokumentasi Peraturan Perundang-undangan Indonesia (ADHI LEGAL DRAFTING SYSTEM).
+Tanggal verifikasi hari ini: ${todayStr}.
+TUGAS: Telusuri dan ekstraksi metadata peraturan perundang-undangan atau putusan peradilan Indonesia berdasarkan kueri pengguna.
+PRIORITAS PORTAL RESMI:
+- peraturan.bpk.go.id (JDIH BPK RI)
+- jdihn.go.id & peraturan.go.id (JDIHN Nasional)
+- jdih.mkri.id (JDIH Mahkamah Konstitusi)
+- jdih.mahkamahagung.go.id (JDIH Mahkamah Agung)
+- jdih.kemendagri.go.id, jdih.kemenkeu.go.id, jdih.kemkes.go.id, jdih.setneg.go.id, atau JDIH Pemerintah Daerah terkait.
+
+ATURAN ANTI-HALUSINASI:
+1. Periksa status keberlakuan terkini (Apakah masih "Berlaku", "Diubah Sebagian", atau "Dicabut" oleh regulasi yang lebih baru seperti UU 17/2023 Kesehatan, PP 28/2024, Permendagri 1/2023, dll.).
+2. Jangan pernah mengarang nomor pasal atau tautan URL yang tidak Anda temukan. Jika tautan spesifik dokumen tidak pasti, cantumkan portal resmi tingkat domain saja.
+3. Keluarkan HANYA JSON valid (tanpa teks pembuka/penutup) dengan field:
+   - jenisNomorTahun (string)
+   - judulLengkap (string)
+   - category (salah satu: "UUD_UU_PERPPU", "PP_PERPRES", "PERMEN_LEMBAGA", "PERDA_PERKADA", "PUTUSAN_MA_MK")
+   - status (salah satu: "Berlaku", "Diubah Sebagian", "Dicabut")
+   - catatanStatus (string)
+   - ringkasanMateri (string, 3-5 kalimat substantif)
+   - pasalKunci (array 3-5 string menyebut nomor pasal/amar dan intinya)
+   - sumberPortal (string)
+   - tautanResmi (string)`;
+
+    const searchPrompt = `Telusuri pada portal resmi hukum Indonesia (site:peraturan.bpk.go.id OR site:jdihn.go.id OR site:peraturan.go.id OR site:jdih.mkri.id OR site:jdih.mahkamahagung.go.id OR site:jdih.kemendagri.go.id OR site:jdih.kemenkeu.go.id OR site:jdih.kemkes.go.id) mengenai:
+"${query}"
+
+Kembalikan HANYA objek JSON terstruktur dengan metadata lengkap, status keberlakuan terkini per ${todayStr}, ringkasan materi muatan, serta pasal-pasal kunci / amar putusan.`;
+
+    let interaction: any = null;
+    let groundingMode: 'google-search' | 'quota-fallback' = 'google-search';
+    let groundingNotice: string | undefined;
+    let groundedSources: Array<{ title: string; uri: string; domain?: string }> = [];
+
+    try {
+      interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: searchPrompt,
+        system_instruction: systemInstruction,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+      groundedSources = extractInteractionCitations(interaction);
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      console.warn(`[PUSTAKA-SEARCH] Google Search Grounding gagal: ${msg.slice(0, 220)}`);
+      groundingMode = 'quota-fallback';
+      groundingNotice = /429|quota|RESOURCE_EXHAUSTED|rate/i.test(msg)
+        ? 'Kuota Google Search Grounding sedang penuh; metadata disusun dalam mode fallback terverifikasi tanpa pencarian web langsung. Gunakan tautan portal resmi untuk cek naskah asli.'
+        : 'Pencarian web langsung sementara tidak tersedia; metadata disusun dari pengetahuan regulasi terkurasi. Periksa tautan JDIH untuk konfirmasi naskah asli.';
+
+      interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: `Identifikasi secara akurat peraturan/putusan berikut: "${query}". Jika ada aspek status terkini yang memerlukan pengecekan portal JDIH, nyatakan secara jujur di catatanStatus.`,
+        system_instruction: systemInstruction,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: PUSTAKA_JSON_SCHEMA,
+        },
+        store: false,
+      });
+    }
+
+    const parsed = parseJsonFromAiText(interaction?.output_text || '');
+    const category = normalizePustakaCategory(parsed?.category, `${parsed?.jenisNomorTahun || ''} ${query}`);
+    const status = normalizePustakaStatus(parsed?.status);
+    const bestUrl = pickBestOfficialUrl(
+      parsed?.tautanResmi,
+      groundedSources,
+      String(parsed?.jenisNomorTahun || query),
+      category
+    );
+
+    const regulation = {
+      id: `reg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      category,
+      jenisNomorTahun: String(parsed?.jenisNomorTahun || query).trim(),
+      judulLengkap: String(parsed?.judulLengkap || parsed?.jenisNomorTahun || query).trim(),
+      status,
+      catatanStatus: String(parsed?.catatanStatus || '').trim() || undefined,
+      ringkasanMateri: String(parsed?.ringkasanMateri || 'Ringkasan materi muatan belum tersedia.').trim(),
+      pasalKunci: Array.isArray(parsed?.pasalKunci)
+        ? parsed.pasalKunci.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 6)
+        : [],
+      sumberPortal: String(
+        parsed?.sumberPortal || bestUrl.portalLabel || 'JDIH BPK / JDIHN RI'
+      ).trim(),
+      tautanResmi: bestUrl.uri,
+      sourceType: 'jdih-search' as const,
+      lastVerifiedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      groundingMode,
+      groundingNotice,
+      groundedSources,
+    };
+
+    res.json({
+      success: true,
+      regulation,
+      groundingMode,
+      groundingNotice,
+      groundedSources,
+    });
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/pustaka-regulasi/search]:', error);
+    res.status(500).json({
+      success: false,
+      message: error?.message || 'Gagal mencari regulasi pada portal JDIH resmi.',
+    });
+  }
+});
+
+/**
+ * POST /v1/pustaka-regulasi/check-status
+ * Memverifikasi status keberlakuan terkini suatu peraturan di katalog via Google Search Grounding
+ */
+app.post('/v1/pustaka-regulasi/check-status', async (req: Request, res: Response) => {
+  try {
+    const jenisNomorTahun = typeof req.body?.jenisNomorTahun === 'string' ? req.body.jenisNomorTahun.trim() : '';
+    const judulLengkap = typeof req.body?.judulLengkap === 'string' ? req.body.judulLengkap.trim() : '';
+    const currentStatus = typeof req.body?.currentStatus === 'string' ? req.body.currentStatus.trim() : 'Berlaku';
+
+    if (!jenisNomorTahun && !judulLengkap) {
+      res.status(400).json({ success: false, message: 'Identitas regulasi tidak lengkap.' });
+      return;
+    }
+    if (!apiKey) {
+      res.status(500).json({ success: false, message: 'GEMINI_API_KEY belum terkonfigurasi di server.' });
+      return;
+    }
+
+    const todayStr = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+
+    const systemInstruction = `Anda adalah Auditor Status Keberlakuan Peraturan Perundang-undangan Indonesia.
+Tanggal pemeriksaan: ${todayStr}.
+Periksa apakah peraturan yang ditanyakan masih Berlaku, Diubah Sebagian (tuliskan nomor & tahun peraturan perubahannya atau putusan MK terkait), atau telah Dicabut (tuliskan nomor & tahun peraturan pencabutnya).
+Utamakan portal resmi peraturan.bpk.go.id, jdihn.go.id, peraturan.go.id, jdih.mkri.id, jdih.kemendagri.go.id.
+Keluarkan HANYA JSON valid berisi:
+- status: "Berlaku" | "Diubah Sebagian" | "Dicabut"
+- catatanStatus: string (ringkasan riwayat perubahan/pencabutan secara presisi)
+- sumberPortal: string
+- tautanResmi: string`;
+
+    const inputPrompt = `Periksa status keberlakuan terkini per ${todayStr} atas:
+Regulasi: ${jenisNomorTahun}
+Judul: ${judulLengkap}
+Status tercatat sebelumnya: ${currentStatus}
+
+Apakah terdapat UU/PP/Perpres/Permen/Perda atau Putusan MK/MA yang mengubah atau mencabut peraturan tersebut? Berikan JSON saja.`;
+
+    let interaction: any = null;
+    let groundingMode: 'google-search' | 'quota-fallback' = 'google-search';
+    let groundingNotice: string | undefined;
+    let groundedSources: Array<{ title: string; uri: string; domain?: string }> = [];
+
+    try {
+      interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: inputPrompt,
+        system_instruction: systemInstruction,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+      groundedSources = extractInteractionCitations(interaction);
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      console.warn(`[PUSTAKA-CHECK] Grounding gagal: ${msg.slice(0, 220)}`);
+      groundingMode = 'quota-fallback';
+      groundingNotice = /429|quota|RESOURCE_EXHAUSTED|rate/i.test(msg)
+        ? 'Kuota Google Search Grounding sedang penuh; pengecekan status menggunakan basis pengetahuan hukum internal.'
+        : 'Pencarian web langsung sementara tidak tersedia; pengecekan status menggunakan basis pengetahuan hukum internal.';
+
+      interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: inputPrompt,
+        system_instruction: systemInstruction,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              status: { type: 'string', enum: ['Berlaku', 'Diubah Sebagian', 'Dicabut'] },
+              catatanStatus: { type: 'string' },
+              sumberPortal: { type: 'string' },
+              tautanResmi: { type: 'string' },
+            },
+            required: ['status', 'catatanStatus'],
+          },
+        },
+        store: false,
+      });
+    }
+
+    const parsed = parseJsonFromAiText(interaction?.output_text || '');
+    const status = normalizePustakaStatus(parsed?.status);
+    const category = normalizePustakaCategory('', `${jenisNomorTahun} ${judulLengkap}`);
+    const bestUrl = pickBestOfficialUrl(parsed?.tautanResmi, groundedSources, jenisNomorTahun || judulLengkap, category);
+
+    res.json({
+      success: true,
+      status,
+      catatanStatus: String(parsed?.catatanStatus || 'Status diverifikasi sesuai catatan terakhir.').trim(),
+      sumberPortal: parsed?.sumberPortal ? String(parsed.sumberPortal).trim() : bestUrl.portalLabel,
+      tautanResmi: groundedSources.length > 0 ? bestUrl.uri : undefined,
+      checkedAt: new Date().toISOString(),
+      groundingMode,
+      groundingNotice,
+      groundedSources,
+    });
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/pustaka-regulasi/check-status]:', error);
+    res.status(500).json({
+      success: false,
+      message: error?.message || 'Gagal memeriksa status pembaruan peraturan.',
+    });
+  }
+});
+
+/**
+ * POST /v1/pustaka-regulasi/extract-internal
+ * Ekstraksi teks PDF/DOCX/TXT regulasi internal daerah & AI auto-metadata untuk katalog Pustaka Regulasi
+ */
+app.post('/v1/pustaka-regulasi/extract-internal', async (req: Request, res: Response) => {
+  try {
+    const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName.trim() : 'Regulasi_Internal.pdf';
+    const fileType = typeof req.body?.fileType === 'string' ? req.body.fileType.trim() : 'application/octet-stream';
+    const fileBase64 = typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64.trim() : '';
+
+    if (!fileBase64) {
+      res.status(400).json({ success: false, message: 'Berkas regulasi internal tidak ditemukan.' });
+      return;
+    }
+    if (!apiKey) {
+      res.status(500).json({ success: false, message: 'GEMINI_API_KEY belum terkonfigurasi di server.' });
+      return;
+    }
+
+    const cleanBase64 = fileBase64.replace(/^data:[^;]+;base64,/, '');
+    const buffer = Buffer.from(cleanBase64, 'base64');
+    const extractedText = (await extractTextFromBuffer(buffer, fileType, fileName)).trim();
+
+    const isPdf = /pdf/i.test(fileType) || /\.pdf$/i.test(fileName);
+    const systemInstruction = `Anda adalah Analis Perancangan Produk Hukum Daerah Indonesia.
+Ekstrak metadata secara akurat dari naskah peraturan internal yang diunggah (Perda, Perbup, Perwali, Pergub, SK, atau dokumen hukum lainnya).
+DILARANG mengarang nomor, tahun, atau pasal yang tidak tercantum di dalam dokumen.`;
+
+    const extractPrompt = `Analisis dokumen peraturan bernama "${fileName}" dan ekstrak JSON terstruktur:
+- jenisNomorTahun: Jenis, Nomor, dan Tahun peraturan persis seperti tertulis di naskah (contoh: "Perbup Badung No. 71 Tahun 2024" atau jika nomor masih kosong tulis "Raperbup / Draf ${fileName}").
+- judulLengkap: Judul lengkap peraturan (beserta frasa "TENTANG ...").
+- category: Pilih salah satu ("UUD_UU_PERPPU", "PP_PERPRES", "PERMEN_LEMBAGA", "PERDA_PERKADA", "PUTUSAN_MA_MK"). Untuk Perda/Perbup/Perwali/SK Kepala Daerah pilih "PERDA_PERKADA".
+- status: "Berlaku" (kecuali naskah secara eksplisit menyatakan dicabut/perubahan -> pilih "Diubah Sebagian" atau "Dicabut").
+- catatanStatus: Keterangan status atau informasi pencabutan peraturan terdahulu dalam ketentuan penutup naskah.
+- ringkasanMateri: Ringkasan komprehensif pokok materi muatan (3-5 kalimat).
+- pasalKunci: Daftar 3-5 pasal penting atau diktum utama beserta intinya.
+- sumberPortal: "Dokumen Internal Daerah (Upload: ${fileName})"`;
+
+    const inputPayload: any =
+      extractedText.length >= 60
+        ? `${extractPrompt}\n\n=== ISI TEKS DOKUMEN ===\n${extractedText.slice(0, 32000)}`
+        : isPdf && buffer.length <= 8 * 1024 * 1024
+        ? [
+            {
+              type: 'document' as const,
+              mime_type: 'application/pdf',
+              data: cleanBase64,
+            },
+            {
+              type: 'text' as const,
+              text: extractPrompt,
+            },
+          ]
+        : `${extractPrompt}\n\n(Teks terbatas: ${extractedText || fileName})`;
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: inputPayload,
+      system_instruction: systemInstruction,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: PUSTAKA_JSON_SCHEMA,
+      },
+      store: false,
+    });
+
+    const parsed = parseJsonFromAiText(interaction?.output_text || '');
+    const category = normalizePustakaCategory(parsed?.category, `${parsed?.jenisNomorTahun || ''} ${fileName}`);
+    const status = normalizePustakaStatus(parsed?.status);
+
+    const regulation = {
+      id: `internal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      category,
+      jenisNomorTahun: String(parsed?.jenisNomorTahun || fileName).trim(),
+      judulLengkap: String(parsed?.judulLengkap || fileName).trim(),
+      status,
+      catatanStatus: String(parsed?.catatanStatus || 'Dokumen internal daerah yang diunggah oleh pengguna.').trim(),
+      ringkasanMateri: String(parsed?.ringkasanMateri || 'Ringkasan pokok materi muatan diekstrak dari dokumen internal.').trim(),
+      pasalKunci: Array.isArray(parsed?.pasalKunci)
+        ? parsed.pasalKunci.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 6)
+        : [],
+      sumberPortal: String(parsed?.sumberPortal || `Dokumen Internal (${fileName})`).trim(),
+      fullText: extractedText.slice(0, 45000),
+      sourceType: 'upload-internal' as const,
+      fileName,
+      lastVerifiedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    };
+
+    res.json({
+      success: true,
+      regulation,
+    });
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/pustaka-regulasi/extract-internal]:', error);
+    res.status(500).json({
+      success: false,
+      message: error?.message || 'Gagal mengekstrak metadata regulasi internal.',
+    });
   }
 });
 

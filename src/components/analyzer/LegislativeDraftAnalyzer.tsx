@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   FileSearch,
   UploadCloud,
@@ -20,6 +20,7 @@ import {
   AnalyzerStageId,
   AnalyzerStageItem,
   AnalyzerUploadedFile,
+  PustakaBridgePayload,
 } from '../../types';
 import {
   INITIAL_ANALYZER_STAGES,
@@ -65,7 +66,13 @@ function makeFreshStages(): AnalyzerStageItem[] {
   }));
 }
 
-export const LegislativeDraftAnalyzer: React.FC = () => {
+interface LegislativeDraftAnalyzerProps {
+  incomingReference?: PustakaBridgePayload | null;
+}
+
+export const LegislativeDraftAnalyzer: React.FC<LegislativeDraftAnalyzerProps> = ({
+  incomingReference,
+}) => {
   const { theme, isLight } = useAppTheme();
 
   const [legalProductType, setLegalProductType] =
@@ -103,6 +110,31 @@ export const LegislativeDraftAnalyzer: React.FC = () => {
     () => (draftFile?.extractedText ? splitLegalDocument(draftFile.extractedText) : null),
     [draftFile?.extractedText]
   );
+
+  useEffect(() => {
+    if (!incomingReference) return;
+    const refId = `pustaka-${incomingReference.regulation.id}-${incomingReference.nonce}`;
+    const size = new Blob([incomingReference.formattedText]).size;
+    setReferenceFiles((prev) => {
+      const filtered = prev.filter((item) => item.name !== incomingReference.formattedFileName);
+      return [
+        {
+          id: refId,
+          name: incomingReference.formattedFileName,
+          size,
+          type: 'text/plain',
+          extractedText: incomingReference.formattedText,
+          charCount: incomingReference.formattedText.length,
+          isExtracting: false,
+        },
+        ...filtered,
+      ];
+    });
+    setInfoNotice(
+      `Batu Uji "${incomingReference.regulation.jenisNomorTahun}" dari Pustaka Regulasi otomatis dilampirkan sebagai Bahan Rujukan.`
+    );
+    setErrorMsg(null);
+  }, [incomingReference]);
 
   const isAnyExtracting =
     Boolean(draftFile?.isExtracting) ||
