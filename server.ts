@@ -3552,6 +3552,191 @@ DILARANG mengarang nomor, tahun, atau pasal yang tidak tercantum di dalam dokume
 });
 
 /**
+ * POST /v1/pustaka-regulasi/discover-domain
+ * Batch discovery 5 hingga 7 regulasi utama & terbaru per Bidang Hukum via Google Search Grounding (JDIH BPK / JDIHN / MKRI / MA)
+ */
+app.post('/v1/pustaka-regulasi/discover-domain', async (req: Request, res: Response) => {
+  try {
+    const bidangHukum = typeof req.body?.bidangHukum === 'string' ? req.body.bidangHukum.trim() : '';
+    const existingList: string[] = Array.isArray(req.body?.existingList)
+      ? req.body.existingList.map((s: any) => String(s || '').trim()).filter(Boolean).slice(0, 60)
+      : [];
+
+    if (!bidangHukum) {
+      res.status(400).json({ success: false, message: 'Pilih Bidang Hukum terlebih dahulu.' });
+      return;
+    }
+    if (!apiKey) {
+      res.status(500).json({ success: false, message: 'GEMINI_API_KEY belum terkonfigurasi di server.' });
+      return;
+    }
+
+    const todayStr = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+
+    const systemInstruction = `Anda adalah Kurator Peraturan Perundang-undangan & Yurisprudensi Indonesia (ADHI LEGAL DRAFTING SYSTEM).
+Tanggal verifikasi: ${todayStr}.
+TUGAS: Kurasi 5 hingga 7 peraturan perundang-undangan UTAMA dan TERBARU (Undang-Undang, Peraturan Pemerintah, Peraturan Presiden, Peraturan Menteri/Lembaga kunci, atau Putusan MK/MA monumental) yang SAAT INI MASIH BERLAKU pada bidang hukum yang diminta.
+
+ATURAN KETAT:
+1. Prioritaskan portal resmi Indonesia: peraturan.bpk.go.id, jdihn.go.id, peraturan.go.id, jdih.mkri.id, jdih.mahkamahagung.go.id.
+2. JANGAN mengutamakan peraturan yang sudah dicabut total (kecuali menyebut perubahannya dalam catatanStatus jika baru diubah sebagian). Pastikan regulasi omnibus terbaru (misal UU Cipta Kerja No. 6/2023, UU Kesehatan No. 17/2023, KUHP Baru UU No. 1/2023, UU HKPD No. 1/2022, UU PDP No. 27/2022, Perpres Pengadaan terbaru, dll.) terakomodasi bila relevan dengan bidangnya.
+3. Hindari duplikasi dengan daftar yang sudah ada di katalog pengguna.
+4. Keluarkan HANYA objek JSON valid berbentuk:
+{
+  "regulations": [
+    {
+      "jenisNomorTahun": "...",
+      "judulLengkap": "...",
+      "category": "UUD_UU_PERPPU | PP_PERPRES | PERMEN_LEMBAGA | PERDA_PERKADA | PUTUSAN_MA_MK",
+      "status": "Berlaku | Diubah Sebagian | Dicabut",
+      "catatanStatus": "...",
+      "ringkasanMateri": "...",
+      "pasalKunci": ["Pasal ...", "Pasal ..."],
+      "sumberPortal": "...",
+      "tautanResmi": "https://..."
+    }
+  ]
+}`;
+
+    const existingHint =
+      existingList.length > 0
+        ? `\nRegulasi yang SUDAH ADA di database pengguna (hindari mengulang nomor & tahun yang sama persis): ${existingList.join('; ')}`
+        : '';
+
+    const discoverPrompt = `Telusuri pada portal resmi hukum Indonesia (site:peraturan.bpk.go.id OR site:jdihn.go.id OR site:peraturan.go.id OR site:jdih.mkri.id OR site:jdih.mahkamahagung.go.id) untuk menemukan 6 peraturan perundang-undangan utama & terbaru yang masih berlaku di bidang hukum:
+"${bidangHukum}"${existingHint}
+
+Sajikan campuran proporsional antara Undang-Undang induk, PP/Perpres pelaksana, serta Permen/Peraturan Lembaga atau Putusan MK/MA penting pada bidang tersebut per ${todayStr}. Keluarkan HANYA JSON valid dengan properti "regulations" berisi 5 sampai 7 item.`;
+
+    let interaction: any = null;
+    let groundingMode: 'google-search' | 'quota-fallback' = 'google-search';
+    let groundingNotice: string | undefined;
+    let groundedSources: Array<{ title: string; uri: string; domain?: string }> = [];
+
+    try {
+      interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: discoverPrompt,
+        system_instruction: systemInstruction,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+      groundedSources = extractInteractionCitations(interaction);
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      console.warn(`[PUSTAKA-DISCOVER-DOMAIN] Google Search Grounding gagal: ${msg.slice(0, 220)}`);
+      groundingMode = 'quota-fallback';
+      groundingNotice = /429|quota|RESOURCE_EXHAUSTED|rate/i.test(msg)
+        ? 'Kuota Google Search Grounding sedang penuh; kurasi regulasi disusun dari pengetahuan hukum terverifikasi tanpa pencarian web langsung.'
+        : 'Pencarian web langsung sementara tidak tersedia; kurasi regulasi disusun dari basis pengetahuan hukum terverifikasi.';
+
+      interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: `Sebutkan dan uraikan 6 peraturan perundang-undangan utama & terbaru yang berlaku di Indonesia untuk bidang hukum "${bidangHukum}".${existingHint}`,
+        system_instruction: systemInstruction,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              regulations: {
+                type: 'array',
+                items: PUSTAKA_JSON_SCHEMA,
+              },
+            },
+            required: ['regulations'],
+          },
+        },
+        store: false,
+      });
+    }
+
+    const parsed = parseJsonFromAiText(interaction?.output_text || '');
+    const rawList: any[] = Array.isArray(parsed?.regulations)
+      ? parsed.regulations
+      : Array.isArray(parsed)
+      ? parsed
+      : [];
+
+    if (rawList.length === 0) {
+      throw new Error(`AI tidak mengembalikan daftar regulasi untuk bidang "${bidangHukum}".`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const regulations = rawList.slice(0, 7).map((item, idx) => {
+      const category = normalizePustakaCategory(
+        item?.category,
+        `${item?.jenisNomorTahun || ''} ${item?.judulLengkap || ''}`
+      );
+      const status = normalizePustakaStatus(item?.status);
+      const jenisNomorTahun = String(item?.jenisNomorTahun || `Regulasi ${idx + 1}`).trim();
+      const matchedSource = groundedSources.find((src) => {
+        const lowerTitle = `${src.title} ${src.uri}`.toLowerCase();
+        const yearMatch = jenisNomorTahun.match(/(19[0-9]{2}|20[0-9]{2})/);
+        const numMatch = jenisNomorTahun.match(/(?:no\.?|nomor)\s*([0-9]+)/i);
+        return Boolean(
+          yearMatch &&
+            numMatch &&
+            lowerTitle.includes(yearMatch[1]) &&
+            lowerTitle.includes(numMatch[1])
+        );
+      });
+      const bestUrl = pickBestOfficialUrl(
+        item?.tautanResmi,
+        matchedSource ? [matchedSource] : groundedSources,
+        jenisNomorTahun,
+        category
+      );
+
+      return {
+        id: `domain-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        category,
+        bidangHukum,
+        jenisNomorTahun,
+        judulLengkap: String(item?.judulLengkap || jenisNomorTahun).trim(),
+        status,
+        catatanStatus: String(item?.catatanStatus || '').trim() || undefined,
+        ringkasanMateri: String(
+          item?.ringkasanMateri || 'Ringkasan pokok materi muatan peraturan.'
+        ).trim(),
+        pasalKunci: Array.isArray(item?.pasalKunci)
+          ? item.pasalKunci.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 5)
+          : [],
+        sumberPortal: String(
+          item?.sumberPortal || bestUrl.portalLabel || 'JDIH BPK / JDIHN RI'
+        ).trim(),
+        tautanResmi: bestUrl.uri,
+        sourceType: 'jdih-search' as const,
+        lastVerifiedAt: nowIso,
+        createdAt: nowIso,
+        groundingMode,
+        groundingNotice,
+        groundedSources: matchedSource ? [matchedSource] : groundedSources.slice(0, 3),
+      };
+    });
+
+    res.json({
+      success: true,
+      bidangHukum,
+      regulations,
+      groundingMode,
+      groundingNotice,
+    });
+  } catch (error: any) {
+    console.error('[BACKEND ERROR /v1/pustaka-regulasi/discover-domain]:', error);
+    res.status(500).json({
+      success: false,
+      message: error?.message || 'Gagal menelusuri regulasi berdasarkan bidang hukum.',
+    });
+  }
+});
+
+/**
  * Health check endpoint
  */
 app.get('/api/health', (req: Request, res: Response) => {

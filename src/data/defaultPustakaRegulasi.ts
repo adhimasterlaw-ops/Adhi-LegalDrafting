@@ -1,9 +1,11 @@
 import { PustakaRegulationItem } from '../types';
+import { BIDANG_HUKUM_OPTIONS } from './bidangHukumOptions';
 
 export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-01-uud-1945',
     category: 'UUD_UU_PERPPU',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[0],
     jenisNomorTahun: 'UUD NRI Tahun 1945 (Pasal 18, Pasal 18A, Pasal 18B)',
     judulLengkap:
       'Undang-Undang Dasar Negara Republik Indonesia Tahun 1945 (Bab VI Pemerintahan Daerah: Pasal 18, Pasal 18A, dan Pasal 18B)',
@@ -26,6 +28,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-02-uu-12-2011',
     category: 'UUD_UU_PERPPU',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[0],
     jenisNomorTahun: 'UU No. 12 Tahun 2011 (jo. UU No. 15/2019 & UU No. 13/2022)',
     judulLengkap:
       'Undang-Undang Nomor 12 Tahun 2011 tentang Pembentukan Peraturan Perundang-undangan sebagaimana telah diubah terakhir dengan UU Nomor 13 Tahun 2022',
@@ -49,6 +52,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-03-uu-23-2014',
     category: 'UUD_UU_PERPPU',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[2],
     jenisNomorTahun: 'UU No. 23 Tahun 2014 (jo. UU No. 6 Tahun 2023)',
     judulLengkap:
       'Undang-Undang Nomor 23 Tahun 2014 tentang Pemerintahan Daerah sebagaimana telah diubah beberapa kali terakhir dengan UU Nomor 6 Tahun 2023 tentang Penetapan Perppu Cipta Kerja',
@@ -72,6 +76,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-04-uu-30-2014',
     category: 'UUD_UU_PERPPU',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[1],
     jenisNomorTahun: 'UU No. 30 Tahun 2014 (jo. UU No. 6 Tahun 2023)',
     judulLengkap:
       'Undang-Undang Nomor 30 Tahun 2014 tentang Administrasi Pemerintahan sebagaimana telah diubah dengan UU Nomor 6 Tahun 2023',
@@ -95,6 +100,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-05-uu-1-2022',
     category: 'UUD_UU_PERPPU',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[10],
     jenisNomorTahun: 'UU No. 1 Tahun 2022 (UU HKPD)',
     judulLengkap:
       'Undang-Undang Nomor 1 Tahun 2022 tentang Hubungan Keuangan antara Pemerintah Pusat dan Pemerintahan Daerah',
@@ -117,6 +123,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-06-uu-15-2023',
     category: 'UUD_UU_PERPPU',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[2],
     jenisNomorTahun: 'UU No. 15 Tahun 2023',
     judulLengkap: 'Undang-Undang Nomor 15 Tahun 2023 tentang Provinsi Bali',
     status: 'Berlaku',
@@ -138,6 +145,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-07-uu-72-2024',
     category: 'UUD_UU_PERPPU',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[2],
     jenisNomorTahun: 'UU No. 72 Tahun 2024',
     judulLengkap:
       'Undang-Undang Nomor 72 Tahun 2024 tentang Kabupaten Badung di Provinsi Bali',
@@ -160,6 +168,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-08-pp-18-2016',
     category: 'PP_PERPRES',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[2],
     jenisNomorTahun: 'PP No. 18 Tahun 2016 (jo. PP No. 72 Tahun 2019)',
     judulLengkap:
       'Peraturan Pemerintah Nomor 18 Tahun 2016 tentang Perangkat Daerah sebagaimana telah diubah dengan PP Nomor 72 Tahun 2019',
@@ -182,6 +191,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-09-pp-2-2018',
     category: 'PP_PERPRES',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[1],
     jenisNomorTahun: 'PP No. 2 Tahun 2018',
     judulLengkap: 'Peraturan Pemerintah Nomor 2 Tahun 2018 tentang Standar Pelayanan Minimal',
     status: 'Berlaku',
@@ -202,6 +212,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-10-pp-12-2019',
     category: 'PP_PERPRES',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[9],
     jenisNomorTahun: 'PP No. 12 Tahun 2019',
     judulLengkap:
       'Peraturan Pemerintah Nomor 12 Tahun 2019 tentang Pengelolaan Keuangan Daerah',
@@ -223,6 +234,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-11-permendagri-80-2015',
     category: 'PERMEN_LEMBAGA',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[2],
     jenisNomorTahun: 'Permendagri No. 80 Tahun 2015 (jo. Permendagri No. 120 Tahun 2018)',
     judulLengkap:
       'Peraturan Menteri Dalam Negeri Nomor 80 Tahun 2015 tentang Pembentukan Produk Hukum Daerah sebagaimana telah diubah dengan Permendagri Nomor 120 Tahun 2018',
@@ -245,6 +257,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-12-permendagri-77-2020',
     category: 'PERMEN_LEMBAGA',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[9],
     jenisNomorTahun: 'Permendagri No. 77 Tahun 2020',
     judulLengkap:
       'Peraturan Menteri Dalam Negeri Nomor 77 Tahun 2020 tentang Pedoman Teknis Pengelolaan Keuangan Daerah',
@@ -266,6 +279,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-13-permendagri-79-2018',
     category: 'PERMEN_LEMBAGA',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[9],
     jenisNomorTahun: 'Permendagri No. 79 Tahun 2018',
     judulLengkap:
       'Peraturan Menteri Dalam Negeri Nomor 79 Tahun 2018 tentang Badan Layanan Umum Daerah',
@@ -287,6 +301,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-14-permendagri-1-2023',
     category: 'PERMEN_LEMBAGA',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[1],
     jenisNomorTahun: 'Permendagri No. 1 Tahun 2023',
     judulLengkap:
       'Peraturan Menteri Dalam Negeri Nomor 1 Tahun 2023 tentang Tata Naskah Dinas di Lingkungan Pemerintah Daerah',
@@ -309,6 +324,7 @@ export const DEFAULT_PUSTAKA_REGULASI: PustakaRegulationItem[] = [
   {
     id: 'core-15-perbup-badung-71-2024',
     category: 'PERDA_PERKADA',
+    bidangHukum: BIDANG_HUKUM_OPTIONS[1],
     jenisNomorTahun: 'Perbup Badung No. 71 Tahun 2024',
     judulLengkap:
       'Peraturan Bupati Badung Nomor 71 Tahun 2024 tentang Pedoman Tata Naskah Dinas',

@@ -5,9 +5,12 @@ import {
   GroundedSourceItem,
 } from '../types';
 import { DEFAULT_PUSTAKA_REGULASI } from '../data/defaultPustakaRegulasi';
+import { BIDANG_HUKUM_OPTIONS } from '../data/bidangHukumOptions';
 
 export const PUSTAKA_STORAGE_KEY = 'adhi_pustaka_regulasi_v2';
 const LEGACY_PUSTAKA_STORAGE_KEY = 'adhi_pustaka_regulasi_v1';
+
+export { BIDANG_HUKUM_OPTIONS };
 
 export const PUSTAKA_CATEGORY_OPTIONS: Array<{
   id: 'ALL' | PustakaCategory;
@@ -63,7 +66,13 @@ export function loadPustakaCatalog(): PustakaRegulationItem[] {
       );
       return DEFAULT_PUSTAKA_REGULASI;
     }
-    return parsed;
+    const seedById = new Map(DEFAULT_PUSTAKA_REGULASI.map((s) => [s.id, s]));
+    return parsed.map((item: PustakaRegulationItem) => {
+      if (!item.bidangHukum && seedById.has(item.id)) {
+        return { ...item, bidangHukum: seedById.get(item.id)?.bidangHukum };
+      }
+      return item;
+    });
   } catch {
     return DEFAULT_PUSTAKA_REGULASI;
   }
@@ -88,6 +97,7 @@ export function buildRegulationReferenceText(item: PustakaRegulationItem): strin
     `=== DOKUMEN BATU UJI & REFERENSI YURIDIS TERVERIFIKASI (PUSTAKA REGULASI ADHI) ===`,
     `Jenis & Nomor/Tahun : ${item.jenisNomorTahun}`,
     `Kategori            : ${getCategoryLabel(item.category)}`,
+    ...(item.bidangHukum ? [`Bidang Hukum        : ${item.bidangHukum}`] : []),
     `Judul Lengkap       : ${item.judulLengkap}`,
     `Status Keberlakuan  : ${item.status}${item.catatanStatus ? ` (${item.catatanStatus})` : ''}`,
     `Sumber Portal       : ${item.sumberPortal}`,
@@ -226,3 +236,45 @@ export async function extractInternalRegulationFile(
   }
   return data.regulation as PustakaRegulationItem;
 }
+
+/**
+ * Kunci normalisasi (jenis + nomor + tahun) untuk mencegah duplikat di localStorage
+ */
+export function buildRegulationDedupeKey(jenisNomorTahun: string): string {
+  const lower = jenisNomorTahun.toLowerCase();
+  const numMatch = lower.match(/(?:no\.?|nomor)\s*([0-9]+(?:\/[a-z0-9-]+)*)/i);
+  const yearMatch = lower.match(/(?:tahun|th\.?)\s*(19[0-9]{2}|20[0-9]{2})/i);
+  if (numMatch && yearMatch) {
+    const prefix = lower.split(/(?:no\.?|nomor)/i)[0].replace(/[^a-z]/g, '').slice(0, 12);
+    return `${prefix}:${numMatch[1]}:${yearMatch[1]}`;
+  }
+  return lower.replace(/[^a-z0-9]/g, '').slice(0, 48);
+}
+
+export interface DiscoverDomainResult {
+  success: boolean;
+  bidangHukum: string;
+  regulations: PustakaRegulationItem[];
+  groundingMode: 'google-search' | 'quota-fallback';
+  groundingNotice?: string;
+}
+
+export async function discoverRegulationsByDomain(
+  bidangHukum: string,
+  existingList: string[]
+): Promise<DiscoverDomainResult> {
+  const resp = await fetch('/v1/pustaka-regulasi/discover-domain', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bidangHukum, existingList }),
+  });
+
+  const data = await resp.json();
+  if (!resp.ok || !data?.success || !Array.isArray(data?.regulations)) {
+    throw new Error(
+      data?.message || `Gagal menelusuri regulasi di bidang "${bidangHukum}".`
+    );
+  }
+  return data as DiscoverDomainResult;
+}
+

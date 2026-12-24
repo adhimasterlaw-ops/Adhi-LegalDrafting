@@ -25,6 +25,9 @@ import {
   X,
   FileText,
   ShieldCheck,
+  Sparkles,
+  Check,
+  FolderOpen,
 } from 'lucide-react';
 import { useAppTheme } from '../../context/ThemeContext';
 import {
@@ -34,6 +37,7 @@ import {
   PustakaStatus,
 } from '../../types';
 import {
+  BIDANG_HUKUM_OPTIONS,
   PUSTAKA_CATEGORY_OPTIONS,
   getCategoryLabel,
   loadPustakaCatalog,
@@ -42,7 +46,10 @@ import {
   searchAndFetchOfficialRegulation,
   checkRegulationUpdateStatus,
   extractInternalRegulationFile,
+  buildRegulationDedupeKey,
+  discoverRegulationsByDomain,
 } from '../../services/pustakaRegulasiService';
+import { getShortBidangLabel } from '../../data/bidangHukumOptions';
 
 interface PustakaRegulasiWorkspaceProps {
   onSendAsReference: (target: PustakaBridgeTarget, regulation: PustakaRegulationItem) => void;
@@ -83,8 +90,14 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
   const { theme, isLight } = useAppTheme();
   const [catalog, setCatalog] = useState<PustakaRegulationItem[]>(() => loadPustakaCatalog());
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedBidangHukum, setSelectedBidangHukum] = useState<string>('');
+  const [isDomainDropdownOpen, setIsDomainDropdownOpen] = useState(false);
+  const [domainSearchQuery, setDomainSearchQuery] = useState('');
+  const [isDiscoveringDomain, setIsDiscoveringDomain] = useState(false);
+
   const [localFilter, setLocalFilter] = useState('');
   const [activeCategory, setActiveCategory] = useState<'ALL' | PustakaCategory>('ALL');
+  const [activeBidangFilter, setActiveBidangFilter] = useState<string>('ALL');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   const [isSearchingJdih, setIsSearchingJdih] = useState(false);
@@ -97,6 +110,7 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
   );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const domainDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     savePustakaCatalog(catalog);
@@ -104,17 +118,31 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 5500);
+    const t = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Tutup dropdown aksi cepat jika klik di luar
+  // Tutup dropdown aksi cepat & dropdown bidang hukum jika klik di luar
   useEffect(() => {
-    if (!openBridgeMenuId) return;
-    const handleDocClick = () => setOpenBridgeMenuId(null);
+    const handleDocClick = (e: MouseEvent) => {
+      if (openBridgeMenuId) setOpenBridgeMenuId(null);
+      if (
+        isDomainDropdownOpen &&
+        domainDropdownRef.current &&
+        !domainDropdownRef.current.contains(e.target as Node)
+      ) {
+        setIsDomainDropdownOpen(false);
+      }
+    };
     window.addEventListener('click', handleDocClick);
     return () => window.removeEventListener('click', handleDocClick);
-  }, [openBridgeMenuId]);
+  }, [openBridgeMenuId, isDomainDropdownOpen]);
+
+  const filteredDomainOptions = useMemo(() => {
+    const q = domainSearchQuery.trim().toLowerCase();
+    if (!q) return BIDANG_HUKUM_OPTIONS;
+    return BIDANG_HUKUM_OPTIONS.filter((opt) => opt.toLowerCase().includes(q));
+  }, [domainSearchQuery]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: catalog.length };
@@ -126,16 +154,28 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
     return counts;
   }, [catalog]);
 
+  const bidangCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of catalog) {
+      if (item.bidangHukum) {
+        map.set(item.bidangHukum, (map.get(item.bidangHukum) || 0) + 1);
+      }
+    }
+    return map;
+  }, [catalog]);
+
   const filteredItems = useMemo(() => {
     const q = localFilter.trim().toLowerCase();
     return catalog.filter((item) => {
       if (activeCategory !== 'ALL' && item.category !== activeCategory) return false;
+      if (activeBidangFilter !== 'ALL' && item.bidangHukum !== activeBidangFilter) return false;
       if (!q) return true;
       const haystack = [
         item.jenisNomorTahun,
         item.judulLengkap,
         item.ringkasanMateri,
         item.catatanStatus || '',
+        item.bidangHukum || '',
         item.sumberPortal,
         ...(item.pasalKunci || []),
       ]
@@ -143,11 +183,11 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [catalog, activeCategory, localFilter]);
+  }, [catalog, activeCategory, activeBidangFilter, localFilter]);
 
   const handleSearchAndAdd = async (overrideQuery?: string) => {
     const q = (overrideQuery !== undefined ? overrideQuery : searchQuery).trim();
-    if (!q || isSearchingJdih) return;
+    if (!q || isSearchingJdih || isDiscoveringDomain) return;
 
     if (overrideQuery !== undefined) {
       setSearchQuery(overrideQuery);
@@ -157,17 +197,29 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
     try {
       const result = await searchAndFetchOfficialRegulation(q);
       const fetched = result.regulation;
-      setCatalog((prev) => [fetched, ...prev]);
-      setActiveCategory('ALL');
-      setLocalFilter('');
-      setSearchQuery('');
-      setToast({
-        type: result.groundingMode === 'quota-fallback' ? 'warning' : 'success',
-        message:
-          result.groundingMode === 'quota-fallback'
-            ? `"${fetched.jenisNomorTahun}" ditambahkan (mode fallback tanpa web search langsung). Periksa tautan resmi bila perlu.`
-            : `"${fetched.jenisNomorTahun}" berhasil diverifikasi dari portal resmi dan disimpan ke database.`,
-      });
+      const fetchedKey = buildRegulationDedupeKey(fetched.jenisNomorTahun);
+      const alreadyExists = catalog.some(
+        (item) => buildRegulationDedupeKey(item.jenisNomorTahun) === fetchedKey
+      );
+      if (alreadyExists) {
+        setToast({
+          type: 'warning',
+          message: `"${fetched.jenisNomorTahun}" sudah tersedia di database Pustaka Regulasi.`,
+        });
+      } else {
+        setCatalog((prev) => [fetched, ...prev]);
+        setActiveCategory('ALL');
+        setActiveBidangFilter('ALL');
+        setLocalFilter('');
+        setSearchQuery('');
+        setToast({
+          type: result.groundingMode === 'quota-fallback' ? 'warning' : 'success',
+          message:
+            result.groundingMode === 'quota-fallback'
+              ? `"${fetched.jenisNomorTahun}" ditambahkan (mode fallback tanpa web search langsung). Periksa tautan resmi bila perlu.`
+              : `"${fetched.jenisNomorTahun}" berhasil diverifikasi dari portal resmi dan disimpan ke database.`,
+        });
+      }
     } catch (err: any) {
       setToast({
         type: 'error',
@@ -175,6 +227,74 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
       });
     } finally {
       setIsSearchingJdih(false);
+    }
+  };
+
+  const handleAutoDiscoverByDomain = async () => {
+    if (!selectedBidangHukum) {
+      setIsDomainDropdownOpen(true);
+      setToast({
+        type: 'warning',
+        message: 'Pilih salah satu dari 30 Bidang Hukum pada dropdown terlebih dahulu.',
+      });
+      return;
+    }
+    if (isDiscoveringDomain || isSearchingJdih) return;
+
+    setIsDiscoveringDomain(true);
+    try {
+      const existingNames = catalog.map((item) => item.jenisNomorTahun);
+      const result = await discoverRegulationsByDomain(selectedBidangHukum, existingNames);
+
+      const existingKeys = new Set(
+        catalog.map((item) => buildRegulationDedupeKey(item.jenisNomorTahun))
+      );
+
+      const uniqueNewItems: PustakaRegulationItem[] = [];
+      let skippedDuplicates = 0;
+
+      for (const reg of result.regulations) {
+        const key = buildRegulationDedupeKey(reg.jenisNomorTahun);
+        if (existingKeys.has(key)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        existingKeys.add(key);
+        uniqueNewItems.push({
+          ...reg,
+          bidangHukum: selectedBidangHukum,
+        });
+      }
+
+      if (uniqueNewItems.length > 0) {
+        setCatalog((prev) => [...uniqueNewItems, ...prev]);
+        setActiveCategory('ALL');
+        setActiveBidangFilter(selectedBidangHukum);
+        setLocalFilter('');
+      }
+
+      const shortDomain = getShortBidangLabel(selectedBidangHukum);
+      if (uniqueNewItems.length === 0) {
+        setToast({
+          type: 'warning',
+          message: `Seluruh regulasi yang ditemukan di bidang ${shortDomain} sudah ada di database lokal Anda.`,
+        });
+      } else {
+        setToast({
+          type: result.groundingMode === 'quota-fallback' ? 'warning' : 'success',
+          message:
+            skippedDuplicates > 0
+              ? `Berhasil menambahkan ${uniqueNewItems.length} regulasi utama di bidang ${shortDomain} ke database (${skippedDuplicates} duplikat dilewati).`
+              : `Berhasil menambahkan ${uniqueNewItems.length} regulasi utama di bidang ${shortDomain} ke database.`,
+        });
+      }
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Gagal mengkurasi regulasi otomatis untuk bidang hukum terpilih.',
+      });
+    } finally {
+      setIsDiscoveringDomain(false);
     }
   };
 
@@ -263,6 +383,7 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
     const restored = resetPustakaCatalogToDefault();
     setCatalog(restored);
     setActiveCategory('ALL');
+    setActiveBidangFilter('ALL');
     setLocalFilter('');
     setToast({
       type: 'success',
@@ -406,55 +527,229 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
           </div>
         </div>
 
-        {/* Smart JDIH Search Form */}
+        {/* Smart JDIH Search & Batch Domain Auto-Populate Action Bar */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSearchAndAdd();
           }}
-          className="mt-4 space-y-2.5"
+          className="mt-4 space-y-3"
         >
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1">
-              <Search
-                className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
-                  isLight ? 'text-slate-400' : 'text-slate-500'
-                }`}
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Ketik nomor/judul regulasi atau putusan (misal: Permendagri 1 Tahun 2023, Putusan MK UU Kesehatan)..."
-                disabled={isSearchingJdih}
-                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-colors ${
-                  isLight
-                    ? 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white'
-                    : theme === 'amber-crimson'
-                    ? 'bg-[#0B0F19] border-[#3B2836] text-slate-100 placeholder:text-slate-500 focus:border-rose-500'
-                    : 'bg-slate-950/90 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500'
-                }`}
-              />
+          <div className="flex flex-wrap xl:flex-nowrap items-stretch gap-2.5">
+            {/* 1. Input Teks Pencarian Spesifik + Tombol Cari & Tambahkan */}
+            <div className="flex flex-col sm:flex-row items-stretch gap-2 flex-1 min-w-[260px]">
+              <div className="relative flex-1">
+                <Search
+                  className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                    isLight ? 'text-slate-400' : 'text-slate-500'
+                  }`}
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nomor/judul regulasi (misal: Permendagri 1 Tahun 2023)..."
+                  disabled={isSearchingJdih || isDiscoveringDomain}
+                  className={`w-full h-full pl-10 pr-4 py-2.5 rounded-xl border text-xs outline-none transition-colors ${
+                    isLight
+                      ? 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white'
+                      : theme === 'amber-crimson'
+                      ? 'bg-[#0B0F19] border-[#3B2836] text-slate-100 placeholder:text-slate-500 focus:border-rose-500'
+                      : 'bg-slate-950/90 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500'
+                  }`}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={!searchQuery.trim() || isSearchingJdih || isDiscoveringDomain}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${accentBtn}`}
+              >
+                {isSearchingJdih ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Menelusuri JDIH...</span>
+                  </>
+                ) : (
+                  <>
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>Cari &amp; Tambahkan Otomatis ke Database</span>
+                  </>
+                )}
+              </button>
             </div>
 
-            <button
-              type="submit"
-              disabled={!searchQuery.trim() || isSearchingJdih}
-              className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${accentBtn}`}
-            >
-              {isSearchingJdih ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Menelusuri Portal JDIH...</span>
-                </>
-              ) : (
-                <>
-                  <Globe className="w-4 h-4" />
-                  <span>Cari &amp; Tambahkan Otomatis ke Database</span>
-                </>
-              )}
-            </button>
+            {/* 2. Searchable Dropdown List "Pilih Bidang Hukum" (30 Bidang) + 3. Tombol "Tambahkan Otomatis ke Database" */}
+            <div className="flex flex-col sm:flex-row items-stretch gap-2 flex-1 min-w-[260px]">
+              <div
+                ref={domainDropdownRef}
+                className="relative flex-1 min-w-[220px]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  disabled={isDiscoveringDomain || isSearchingJdih}
+                  onClick={() => setIsDomainDropdownOpen((prev) => !prev)}
+                  className={`w-full h-full px-3 py-2.5 rounded-xl border text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
+                    isLight
+                      ? 'bg-slate-50 border-slate-300 text-slate-900 hover:bg-white focus:border-emerald-600'
+                      : theme === 'amber-crimson'
+                      ? 'bg-[#0B0F19] border-[#3B2836] text-slate-100 hover:border-rose-500/70'
+                      : 'bg-slate-950/90 border-slate-700 text-slate-100 hover:border-emerald-500/70'
+                  }`}
+                >
+                  <span className="truncate">
+                    {selectedBidangHukum ? (
+                      <span className="font-semibold">
+                        {getShortBidangLabel(selectedBidangHukum)}
+                      </span>
+                    ) : (
+                      <span className={isLight ? 'text-slate-400' : 'text-slate-500'}>
+                        Pilih Bidang Hukum (30 Bidang)...
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 shrink-0 opacity-70 transition-transform ${
+                      isDomainDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {isDomainDropdownOpen && (
+                  <div
+                    className={`absolute left-0 right-0 top-full mt-1.5 rounded-xl border shadow-2xl z-40 overflow-hidden ${
+                      isLight
+                        ? 'bg-white border-slate-300'
+                        : theme === 'amber-crimson'
+                        ? 'bg-[#17121E] border-[#4A2536]'
+                        : 'bg-slate-900 border-slate-700'
+                    }`}
+                  >
+                    <div className="p-2 border-b border-inherit">
+                      <div className="relative">
+                        <Search
+                          className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                            isLight ? 'text-slate-400' : 'text-slate-500'
+                          }`}
+                        />
+                        <input
+                          type="text"
+                          value={domainSearchQuery}
+                          onChange={(e) => setDomainSearchQuery(e.target.value)}
+                          placeholder="Cari bidang hukum (misal: Kesehatan, Pengadaan, Pajak)..."
+                          autoFocus
+                          className={`w-full pl-8 pr-3 py-1.5 rounded-lg border text-xs outline-none ${
+                            isLight
+                              ? 'bg-slate-50 border-slate-300 text-slate-900 focus:border-emerald-600'
+                              : theme === 'amber-crimson'
+                              ? 'bg-[#0B0F19] border-[#3B2836] text-slate-100 focus:border-rose-500'
+                              : 'bg-slate-950 border-slate-700 text-slate-100 focus:border-emerald-500'
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="max-h-72 overflow-y-auto p-1 space-y-0.5">
+                      {filteredDomainOptions.length === 0 ? (
+                        <div className="px-3 py-4 text-center text-xs text-slate-500">
+                          Bidang hukum tidak ditemukan.
+                        </div>
+                      ) : (
+                        filteredDomainOptions.map((option) => {
+                          const isSelected = selectedBidangHukum === option;
+                          const shortName = getShortBidangLabel(option);
+                          const parenIdx = option.indexOf(' (');
+                          const scopeDesc = parenIdx > 0 ? option.slice(parenIdx + 1) : '';
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => {
+                                setSelectedBidangHukum(option);
+                                setIsDomainDropdownOpen(false);
+                                setDomainSearchQuery('');
+                              }}
+                              className={`w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-start justify-between gap-2 transition-colors cursor-pointer ${
+                                isSelected
+                                  ? isLight
+                                    ? 'bg-emerald-50 text-emerald-900'
+                                    : theme === 'amber-crimson'
+                                    ? 'bg-rose-950/60 text-amber-200'
+                                    : 'bg-emerald-950/70 text-emerald-200'
+                                  : isLight
+                                  ? 'hover:bg-slate-100 text-slate-800'
+                                  : 'hover:bg-slate-800 text-slate-200'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold leading-snug">{shortName}</div>
+                                {scopeDesc && (
+                                  <div
+                                    className={`text-[10px] leading-snug ${
+                                      isLight ? 'text-slate-500' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {scopeDesc}
+                                  </div>
+                                )}
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAutoDiscoverByDomain}
+                disabled={isDiscoveringDomain || isSearchingJdih}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${
+                  isLight
+                    ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                    : theme === 'amber-crimson'
+                    ? 'bg-amber-600 hover:bg-amber-500 text-slate-950'
+                    : 'bg-cyan-600 hover:bg-cyan-500 text-slate-950'
+                }`}
+              >
+                {isDiscoveringDomain ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Mengkurasi 5–7 Regulasi...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Tambahkan Otomatis ke Database</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
+
+          {/* Progress Bar Khusus Batch Discovery Bidang Hukum */}
+          {isDiscoveringDomain && selectedBidangHukum && (
+            <div
+              className={`px-3.5 py-2.5 rounded-xl border text-xs flex items-center gap-2.5 ${
+                isLight
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                  : theme === 'amber-crimson'
+                  ? 'bg-rose-950/50 border-rose-500/40 text-amber-200'
+                  : 'bg-cyan-950/50 border-cyan-500/40 text-cyan-200'
+              }`}
+            >
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span>
+                Menelusuri &amp; mengkurasi regulasi terbaru di bidang{' '}
+                <strong>{getShortBidangLabel(selectedBidangHukum)}</strong> dari JDIH BPK /
+                JDIHN...
+              </span>
+            </div>
+          )}
 
           {/* Contoh Pencarian Cepat + Portal Terhubung */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -464,7 +759,7 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
                 <button
                   key={q}
                   type="button"
-                  disabled={isSearchingJdih}
+                  disabled={isSearchingJdih || isDiscoveringDomain}
                   onClick={() => handleSearchAndAdd(q)}
                   className={`underline underline-offset-2 cursor-pointer transition-colors disabled:opacity-50 ${
                     isLight
@@ -554,9 +849,32 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
             })}
           </div>
 
-          {/* Local Filter + View Toggle + Reset */}
+          {/* Local Filter + Bidang Hukum Filter + View Toggle + Reset */}
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative flex-1 sm:w-56">
+            <select
+              value={activeBidangFilter}
+              onChange={(e) => setActiveBidangFilter(e.target.value)}
+              aria-label="Filter berdasarkan Bidang Hukum"
+              className={`max-w-[230px] px-2.5 py-1.5 rounded-lg border text-xs outline-none cursor-pointer ${
+                isLight
+                  ? 'bg-slate-50 border-slate-300 text-slate-900 focus:border-emerald-600'
+                  : theme === 'amber-crimson'
+                  ? 'bg-[#0B0F19] border-[#3B2836] text-slate-100 focus:border-rose-500'
+                  : 'bg-slate-950 border-slate-700 text-slate-100 focus:border-emerald-500'
+              }`}
+            >
+              <option value="ALL">Semua Bidang Hukum (30 Bidang)</option>
+              {BIDANG_HUKUM_OPTIONS.map((opt) => {
+                const count = bidangCounts.get(opt) || 0;
+                return (
+                  <option key={opt} value={opt}>
+                    {getShortBidangLabel(opt)} {count > 0 ? `(${count})` : ''}
+                  </option>
+                );
+              })}
+            </select>
+
+            <div className="relative flex-1 sm:w-48">
               <Search
                 className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
                   isLight ? 'text-slate-400' : 'text-slate-500'
@@ -682,6 +1000,21 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
                         >
                           {getCategoryLabel(item.category)}
                         </span>
+                        {item.bidangHukum && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-medium ${
+                              isLight
+                                ? 'bg-slate-100 border-slate-300 text-slate-700'
+                                : theme === 'amber-crimson'
+                                ? 'bg-[#17121E] border-[#3B2836] text-amber-200/90'
+                                : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                            }`}
+                            title={item.bidangHukum}
+                          >
+                            <FolderOpen className="w-2.5 h-2.5 shrink-0 opacity-75" />
+                            <span>{getShortBidangLabel(item.bidangHukum)}</span>
+                          </span>
+                        )}
                         {item.sourceType === 'upload-internal' && (
                           <span
                             className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${
@@ -992,12 +1325,21 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
                       </td>
                       <td className="py-3 px-4 align-top whitespace-nowrap">
                         <span
-                          className={`text-[11px] font-semibold ${
+                          className={`text-[11px] font-semibold block ${
                             isLight ? 'text-emerald-700' : 'text-cyan-400'
                           }`}
                         >
                           {getCategoryLabel(item.category)}
                         </span>
+                        {item.bidangHukum && (
+                          <span
+                            className={`text-[10px] block mt-0.5 ${
+                              isLight ? 'text-slate-500' : 'text-slate-400'
+                            }`}
+                          >
+                            {getShortBidangLabel(item.bidangHukum)}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4 align-top whitespace-nowrap">
                         <span
@@ -1139,6 +1481,19 @@ export const PustakaRegulasiWorkspace: React.FC<PustakaRegulasiWorkspaceProps> =
                   >
                     {getCategoryLabel(detailItem.category)}
                   </span>
+                  {detailItem.bidangHukum && (
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+                        isLight
+                          ? 'bg-slate-100 border-slate-300 text-slate-700'
+                          : theme === 'amber-crimson'
+                          ? 'bg-[#17121E] border-[#3B2836] text-amber-200'
+                          : 'bg-slate-800 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {getShortBidangLabel(detailItem.bidangHukum)}
+                    </span>
+                  )}
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold ${getStatusBadgeClasses(
                       detailItem.status,

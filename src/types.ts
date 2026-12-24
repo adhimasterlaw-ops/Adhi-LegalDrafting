@@ -317,6 +317,7 @@ export type PustakaStatus = 'Berlaku' | 'Diubah Sebagian' | 'Dicabut';
 export interface PustakaRegulationItem {
   id: string;
   category: PustakaCategory;
+  bidangHukum?: string;
   jenisNomorTahun: string;
   judulLengkap: string;
   status: PustakaStatus;
