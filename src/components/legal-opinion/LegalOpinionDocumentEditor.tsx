@@ -27,15 +27,31 @@ import {
   ExternalLink,
   AlertTriangle,
   Lock,
+  FileType,
+  Braces,
+  PlusCircle,
+  Sparkles,
+  X,
 } from 'lucide-react';
+import { ExecutiveBriefModal } from '../ExecutiveBriefModal';
 import { useAppTheme } from '../../context/ThemeContext';
-import { GroundedSourceItem } from '../../types';
-import { exportToDocx, exportLegalOpinionToPdf } from '../../utils/documentExporter';
+import { GroundedSourceItem, LegalOpinionMethod } from '../../types';
+import {
+  exportToDocx,
+  exportLegalOpinionToPdf,
+  exportToPlainText,
+  exportToStructuredJson,
+} from '../../utils/documentExporter';
 import {
   countLegalOpinionCitations,
   countLegalOpinionAnalysisWords,
   extractLegalOpinionTitle,
 } from '../../services/legalOpinionService';
+import {
+  applyDevilAdvocateCorrections,
+  hasIncompleteDocumentPlaceholders,
+  runDevilAdvocateAudit,
+} from '../../services/devilAdvocateService';
 
 type EditorViewMode = 'preview' | 'edit' | 'split';
 
@@ -53,6 +69,7 @@ interface LegalOpinionDocumentEditorProps {
   groundedSources?: GroundedSourceItem[];
   groundingMode?: 'google-search' | 'quota-fallback' | 'closed-mode';
   groundingNotice?: string;
+  activeMethod?: LegalOpinionMethod;
 }
 
 function extractPlainNodeText(node: React.ReactNode): string {
@@ -98,24 +115,38 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
   groundedSources = [],
   groundingMode,
   groundingNotice,
+  activeMethod = 'FIRAC',
 }) => {
   const { theme, isLight } = useAppTheme();
   const [viewMode, setViewMode] = useState<EditorViewMode>('preview');
-  const [isExporting, setIsExporting] = useState<'docx' | 'pdf' | null>(null);
+  const [isExporting, setIsExporting] = useState<'docx' | 'pdf' | 'txt' | 'json' | null>(null);
+  const [isBriefModalOpen, setIsBriefModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isDevilAdvocateRunning, setIsDevilAdvocateRunning] = useState(false);
+  const [isApplyingCorrections, setIsApplyingCorrections] = useState(false);
+  const [devilAdvocateResult, setDevilAdvocateResult] = useState<{
+    markdown: string;
+    model: string;
+    inserted: boolean;
+    applied?: boolean;
+  } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const devilAdvocatePanelRef = useRef<HTMLDivElement>(null);
 
   const hasContent = markdown.trim().length > 0;
+  const isDocumentIncomplete =
+    !hasContent || isStreaming || hasIncompleteDocumentPlaceholders(markdown);
+  const isExportLocked = isDocumentIncomplete || isApplyingCorrections;
   const wordCount = useMemo(
     () => (hasContent ? markdown.trim().split(/\s+/).filter(Boolean).length : 0),
     [markdown, hasContent]
   );
   const analysisWordCount = useMemo(
-    () => countLegalOpinionAnalysisWords(markdown),
-    [markdown]
+    () => countLegalOpinionAnalysisWords(markdown, activeMethod),
+    [markdown, activeMethod]
   );
   const citationCount = useMemo(() => countLegalOpinionCitations(markdown), [markdown]);
   const previewMarkdown = useMemo(() => preprocessCitationsForPreview(markdown), [markdown]);
@@ -126,6 +157,12 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
     return () => clearTimeout(t);
   }, [toast]);
 
+  useEffect(() => {
+    if (!hasContent || isStreaming) {
+      setDevilAdvocateResult(null);
+    }
+  }, [hasContent, isStreaming]);
+
   // Saat streaming berlangsung, otomatis gulir lembut ke bagian bawah dokumen
   useEffect(() => {
     if (isStreaming && previewRef.current && viewMode !== 'edit') {
@@ -133,7 +170,7 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
     }
   }, [markdown, isStreaming, viewMode]);
 
-  const buildSafeFilename = (ext: 'docx' | 'pdf') => {
+  const buildSafeFilename = (ext: 'docx' | 'pdf' | 'txt' | 'json') => {
     const title = extractLegalOpinionTitle(markdown)
       .replace(/^PENDAPAT HUKUM\s*(\(LEGAL OPINION\))?\s*(TENTANG)?\s*/i, '')
       .replace(/[^a-zA-Z0-9-_]+/g, '_')
@@ -152,8 +189,8 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
         logoUrl: JUSTITIA_LOGO_URL,
         headerTitle: 'PENDAPAT HUKUM (LEGAL OPINION)',
         headerSubtitle: 'KONSULTASI YURIDIS & ANALISIS HUKUM • STRICT ANTI-HALLUCINATION',
-        headerBasis: 'Citation Grounded • Format Standar Profesi Hukum (IRAC)',
-        runningHeader: 'ADHI LEGAL DRAFTING SYSTEM • PENDAPAT HUKUM (LEGAL OPINION)',
+        headerBasis: `Citation Grounded • Format Standar Profesi Hukum (${activeMethod})`,
+        runningHeader: 'ADHI LEXIA • PENDAPAT HUKUM (LEGAL OPINION)',
       });
       setToast({
         type: 'success',
@@ -178,8 +215,8 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
         logoUrl: JUSTITIA_LOGO_URL,
         headerTitle: 'PENDAPAT HUKUM (LEGAL OPINION)',
         headerSubtitle: 'KONSULTASI YURIDIS & ANALISIS HUKUM • STRICT ANTI-HALLUCINATION',
-        headerBasis: 'Citation Grounded • Format Standar Profesi Hukum (IRAC)',
-        footerLabel: 'ADHI LEGAL DRAFTING SYSTEM — Pendapat Hukum (Legal Opinion)',
+        headerBasis: `Citation Grounded • Format Standar Profesi Hukum (${activeMethod})`,
+        footerLabel: 'ADHI LEXIA — Pendapat Hukum (Legal Opinion)',
       });
       setToast({
         type: 'success',
@@ -189,6 +226,63 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
       setToast({
         type: 'error',
         message: err?.message || 'Gagal mengekspor Legal Opinion ke PDF (.pdf).',
+      });
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleExportTxt = async () => {
+    if (!hasContent) return;
+    setIsExporting('txt');
+    try {
+      await exportToPlainText(markdown, {
+        filename: buildSafeFilename('txt'),
+        documentCategory: 'legal_opinion',
+        headerTitle: 'PENDAPAT HUKUM (LEGAL OPINION)',
+        headerSubtitle: `KONSULTASI YURIDIS & ANALISIS HUKUM • METODE ${activeMethod}`,
+        headerBasis: 'Strict Anti-Hallucination • Citation Grounded • ADHI LEXIA',
+      });
+      setToast({
+        type: 'success',
+        message: 'Naskah Plain Text (.txt) Legal Opinion berhasil diunduh.',
+      });
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Gagal mengekspor Legal Opinion ke Plain Text (.txt).',
+      });
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleExportJson = async () => {
+    if (!hasContent) return;
+    setIsExporting('json');
+    try {
+      await exportToStructuredJson(markdown, {
+        filename: buildSafeFilename('json'),
+        title: extractLegalOpinionTitle(markdown),
+        documentCategory: 'legal_opinion',
+        subType: activeMethod,
+        theme,
+        groundedSources,
+        metadata: {
+          method: activeMethod,
+          groundingMode: groundingMode || 'default',
+          analysisWordCount,
+          citationCount,
+        },
+      });
+      setToast({
+        type: 'success',
+        message: 'Data Structured JSON (.json) Legal Opinion berhasil diunduh.',
+      });
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Gagal mengekspor Legal Opinion ke Structured JSON (.json).',
       });
     } finally {
       setIsExporting(null);
@@ -225,16 +319,88 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
     }, 10);
   };
 
+  const handleRunDevilAdvocate = async () => {
+    if (isDocumentIncomplete || isDevilAdvocateRunning) return;
+    setIsDevilAdvocateRunning(true);
+    setDevilAdvocateResult(null);
+    setTimeout(() => {
+      devilAdvocatePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }, 60);
+
+    try {
+      const res = await runDevilAdvocateAudit({
+        moduleType: 'legal_opinion',
+        documentMarkdown: markdown,
+        contextLabel: `Metode ${activeMethod}`,
+      });
+      setDevilAdvocateResult({
+        markdown: res.critiqueMarkdown,
+        model: res.model,
+        inserted: false,
+      });
+      setTimeout(() => {
+        devilAdvocatePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 90);
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Gagal menjalankan uji kelemahan analisis.',
+      });
+    } finally {
+      setIsDevilAdvocateRunning(false);
+    }
+  };
+
+  const handleInsertDevilAdvocate = () => {
+    if (!devilAdvocateResult?.markdown?.trim() || isApplyingCorrections) return;
+    const sectionBlock = `## 🛡️ CATATAN AUDIT KRITIS & UJI KELEMAHAN ANALISIS\n\n${devilAdvocateResult.markdown.trim()}`;
+    const existingIdx = markdown.search(/\n?---\s*\n+##\s*🛡️\s*CATATAN AUDIT KRITIS/i);
+    const baseMarkdown =
+      existingIdx >= 0 ? markdown.slice(0, existingIdx).trimEnd() : markdown.trimEnd();
+    onMarkdownChange(`${baseMarkdown}\n\n---\n\n${sectionBlock}\n`);
+    setDevilAdvocateResult((prev) => (prev ? { ...prev, inserted: true } : prev));
+    setToast({
+      type: 'success',
+      message: 'Catatan Audit Kritis berhasil disisipkan ke akhir naskah Legal Opinion.',
+    });
+  };
+
+  const handleApplyDevilAdvocateCorrections = async () => {
+    if (!devilAdvocateResult?.markdown?.trim() || isApplyingCorrections || isDocumentIncomplete) {
+      return;
+    }
+    setIsApplyingCorrections(true);
+    try {
+      const res = await applyDevilAdvocateCorrections({
+        moduleType: 'legal_opinion',
+        documentMarkdown: markdown,
+        critiqueMarkdown: devilAdvocateResult.markdown,
+        contextLabel: `Metode ${activeMethod}`,
+      });
+      onMarkdownChange(res.revisedMarkdown);
+      setDevilAdvocateResult((prev) => (prev ? { ...prev, applied: true } : prev));
+      setToast({
+        type: 'success',
+        message:
+          'Koreksi & kalimat penguat berhasil diterapkan ke naskah utama Legal Opinion. Dokumen siap ditinjau ulang atau diekspor.',
+      });
+      if (previewRef.current) {
+        previewRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Gagal menerapkan koreksi ke naskah utama.',
+      });
+    } finally {
+      setIsApplyingCorrections(false);
+    }
+  };
+
   const markdownComponents: Components = {
     h1: ({ children }) => (
       <h1
-        className={`text-center font-bold text-base sm:text-lg leading-snug tracking-wide mt-2 mb-4 pb-2 border-b ${
-          isLight
-            ? 'text-slate-900 border-slate-300'
-            : theme === 'amber-crimson'
-            ? 'text-amber-200 border-[#4A2536]'
-            : 'text-slate-50 border-slate-700'
-        }`}
+        className="text-center font-bold text-base sm:text-lg leading-snug tracking-wide mt-2 mb-4 pb-2 border-b-2 border-slate-900 text-[#090D16]"
         style={{ fontFamily: "'Cinzel', 'Times New Roman', serif" }}
       >
         {children}
@@ -243,51 +409,36 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
     h2: ({ children }) => (
       <h2
         className={`text-sm font-bold uppercase tracking-wide mt-6 mb-2.5 pb-1 border-b-2 ${
-          isLight
-            ? 'text-emerald-900 border-emerald-700/70'
-            : theme === 'amber-crimson'
-            ? 'text-amber-300 border-rose-500/60'
-            : 'text-emerald-300 border-emerald-500/60'
+          theme === 'amber-crimson'
+            ? 'text-[#92400E] border-amber-700/60'
+            : 'text-[#064E3B] border-emerald-800/70'
         }`}
       >
         {children}
       </h2>
     ),
     h3: ({ children }) => (
-      <h3
-        className={`text-xs sm:text-[13px] font-bold mt-4 mb-1.5 ${
-          isLight ? 'text-slate-900' : 'text-slate-100'
-        }`}
-      >
+      <h3 className="text-xs sm:text-[13px] font-bold mt-4 mb-1.5 text-[#090D16]">
         {children}
       </h3>
     ),
     p: ({ children }) => (
-      <p
-        className={`text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify ${
-          isLight ? 'text-slate-800' : 'text-slate-200'
-        }`}
-      >
+      <p className="text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify text-[#0F172A] opacity-100">
         {children}
       </p>
     ),
     ul: ({ children }) => (
-      <ul
-        className={`list-disc pl-5 space-y-1 text-xs sm:text-[13px] leading-relaxed mb-2.5 ${
-          isLight ? 'text-slate-800' : 'text-slate-200'
-        }`}
-      >
+      <ul className="list-disc pl-5 space-y-1 text-xs sm:text-[13px] leading-relaxed mb-2.5 text-[#0F172A] opacity-100">
         {children}
       </ul>
     ),
     ol: ({ children }) => (
-      <ol
-        className={`list-decimal pl-5 space-y-1 text-xs sm:text-[13px] leading-relaxed mb-2.5 ${
-          isLight ? 'text-slate-800' : 'text-slate-200'
-        }`}
-      >
+      <ol className="list-decimal pl-5 space-y-1 text-xs sm:text-[13px] leading-relaxed mb-2.5 text-[#0F172A] opacity-100">
         {children}
       </ol>
+    ),
+    strong: ({ children }) => (
+      <strong className="font-bold text-[#090D16]">{children}</strong>
     ),
     blockquote: ({ children }) => {
       const plain = extractPlainNodeText(children);
@@ -296,17 +447,9 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
         return (
           <div
             role="alert"
-            className={`border-l-4 rounded-r-xl pl-3.5 pr-3.5 py-2.5 my-3.5 text-xs flex items-start gap-2.5 shadow-xs ${
-              isLight
-                ? 'bg-amber-50 border-amber-500 text-amber-950 border border-l-4 border-amber-300'
-                : 'bg-amber-950/45 border-amber-400 text-amber-100 border border-l-4 border-amber-500/40'
-            }`}
+            className="border-l-4 rounded-r-xl pl-3.5 pr-3.5 py-2.5 my-3.5 text-xs flex items-start gap-2.5 shadow-xs bg-amber-50 border-amber-600 text-amber-950 border border-amber-300"
           >
-            <AlertTriangle
-              className={`w-4 h-4 mt-0.5 shrink-0 ${
-                isLight ? 'text-amber-600' : 'text-amber-300'
-              }`}
-            />
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" />
             <div className="leading-relaxed [&_p]:mb-0 [&_p]:text-left [&_p]:text-inherit">
               {children}
             </div>
@@ -315,12 +458,10 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
       }
       return (
         <blockquote
-          className={`border-l-4 pl-3.5 pr-3 py-2 my-3 rounded-r-lg text-xs italic ${
-            isLight
-              ? 'bg-slate-50 border-emerald-700 text-slate-700'
-              : theme === 'amber-crimson'
-              ? 'bg-rose-950/25 border-rose-500 text-slate-200'
-              : 'bg-slate-800/60 border-emerald-500 text-slate-200'
+          className={`border-l-4 pl-3.5 pr-3 py-2 my-3 rounded-r-lg text-xs italic text-[#0F172A] ${
+            theme === 'amber-crimson'
+              ? 'bg-amber-50/70 border-[#92400E]'
+              : 'bg-slate-50 border-[#064E3B]'
           }`}
         >
           {children}
@@ -333,62 +474,44 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
       const isCitation = /sumber:/i.test(txt);
       if (isClarify) {
         return (
-          <span
-            className={`inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-semibold font-sans border align-baseline ${
-              isLight
-                ? 'bg-amber-50 text-amber-900 border-amber-300'
-                : 'bg-amber-950/60 text-amber-300 border-amber-500/40'
-            }`}
-          >
+          <span className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-semibold font-sans border align-baseline bg-amber-50 text-amber-950 border-amber-300">
             {txt}
           </span>
         );
       }
       if (isCitation) {
         return (
-          <span
-            className={`inline px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-medium font-sans border ${
-              isLight
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : theme === 'amber-crimson'
-                ? 'bg-rose-950/50 text-amber-200 border-rose-500/35'
-                : 'bg-slate-800 text-cyan-300 border-slate-600/80'
-            }`}
-          >
+          <span className="inline px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-semibold font-sans border bg-emerald-50 text-[#065F46] border-emerald-300">
             {txt}
           </span>
         );
       }
       return (
-        <code
-          className={`px-1 py-0.5 rounded text-[11px] font-mono ${
-            isLight ? 'bg-slate-100 text-slate-800' : 'bg-slate-800 text-amber-200'
-          }`}
-        >
+        <code className="px-1 py-0.5 rounded text-[11px] font-mono bg-slate-100 text-[#0F172A] border border-slate-200">
           {children}
         </code>
       );
     },
     table: ({ children }) => (
-      <div className="my-3 overflow-x-auto rounded-lg border border-slate-300/60">
-        <table className="w-full border-collapse text-[11px] sm:text-xs">{children}</table>
+      <div className="legal-table-scroll-wrapper my-3 block w-full overflow-x-auto rounded-lg border border-slate-300 bg-white">
+        <table className="audit-matrix-table w-full border-collapse text-[13px]">{children}</table>
       </div>
     ),
     thead: ({ children }) => (
       <thead
         className={
-          isLight
-            ? 'bg-slate-900 text-white'
-            : theme === 'amber-crimson'
-            ? 'bg-[#281522] text-amber-200'
-            : 'bg-slate-950 text-slate-100'
+          theme === 'amber-crimson'
+            ? 'bg-[#4c0519] text-white'
+            : 'bg-[#0F172A] text-white'
         }
       >
         {children}
       </thead>
     ),
     th: ({ children }) => (
-      <th className="px-2.5 py-2 text-left font-bold border border-slate-600/40">{children}</th>
+      <th className="px-[10px] py-[8px] text-[13px] text-left font-bold border border-slate-700 text-white break-words whitespace-normal">
+        {children}
+      </th>
     ),
     td: ({ children }) => {
       const txt = extractPlainNodeText(children);
@@ -396,16 +519,16 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
       if (badge) {
         const badgeClass =
           badge === 'KRITIS'
-            ? 'bg-red-100 text-red-900 border-red-300'
+            ? 'bg-red-100 text-red-900 border-red-400'
             : badge === 'SEDANG'
-            ? 'bg-amber-100 text-amber-900 border-amber-300'
+            ? 'bg-amber-100 text-amber-950 border-amber-400'
             : badge === 'MINOR'
-            ? 'bg-sky-100 text-sky-900 border-sky-300'
-            : 'bg-emerald-100 text-emerald-900 border-emerald-300';
+            ? 'bg-sky-100 text-sky-950 border-sky-400'
+            : 'bg-emerald-50 text-[#065F46] border-emerald-300';
         return (
-          <td className="px-2 py-2 text-center border border-slate-400/30 align-middle">
+          <td className="px-[10px] py-[8px] text-[13px] text-center border border-slate-300 align-middle bg-white break-words whitespace-normal">
             <span
-              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${badgeClass}`}
+              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${badgeClass}`}
             >
               {badge}
             </span>
@@ -413,22 +536,12 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
         );
       }
       return (
-        <td
-          className={`px-2.5 py-2 border border-slate-400/30 align-top leading-relaxed ${
-            isLight ? 'text-slate-800' : 'text-slate-200'
-          }`}
-        >
+        <td className="px-[10px] py-[8px] text-[13px] border border-slate-300 align-top leading-relaxed bg-white text-[#0F172A] break-words whitespace-normal">
           {children}
         </td>
       );
     },
-    hr: () => (
-      <hr
-        className={`my-4 ${
-          isLight ? 'border-slate-300' : theme === 'amber-crimson' ? 'border-[#3B2836]' : 'border-slate-700'
-        }`}
-      />
-    ),
+    hr: () => <hr className="my-4 border-slate-300" />,
   };
 
   return (
@@ -497,11 +610,50 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
             })}
           </div>
 
+          <button
+            type="button"
+            disabled={isDocumentIncomplete || isDevilAdvocateRunning}
+            onClick={handleRunDevilAdvocate}
+            title={
+              isDocumentIncomplete
+                ? 'Aktif setelah dokumen Legal Opinion selesai disusun 100%'
+                : 'Uji ketahanan argumen hukum & cari celah PTUN/audit BPK'
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
+              isLight
+                ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300'
+                : theme === 'amber-crimson'
+                ? 'bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 border-amber-500/40'
+                : 'bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 border-amber-500/40'
+            }`}
+          >
+            {isDevilAdvocateRunning ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                <span>Menguji...</span>
+              </>
+            ) : (
+              <span>🛡️ Uji Kelemahan Analisis</span>
+            )}
+          </button>
+
           <div
             className={`hidden sm:flex items-center gap-2 text-[10px] font-medium ${
               isLight ? 'text-slate-600' : 'text-slate-400'
             }`}
           >
+            <span
+              className={`font-bold ${
+                isLight
+                  ? 'text-emerald-800'
+                  : theme === 'amber-crimson'
+                  ? 'text-amber-300'
+                  : 'text-emerald-400'
+              }`}
+            >
+              Metode: {activeMethod}
+            </span>
+            <span aria-hidden="true">•</span>
             <span>{wordCount} kata</span>
             <span>•</span>
             <span className="inline-flex items-center gap-1">
@@ -579,14 +731,37 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
 
           <button
             type="button"
+            onClick={() => setIsBriefModalOpen(true)}
+            disabled={isExportLocked}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0 ${
+              isLight
+                ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-300'
+                : 'bg-indigo-950/70 hover:bg-indigo-900 text-indigo-200 border-indigo-500/50'
+            }`}
+            title={
+              isExportLocked
+                ? 'Terkunci hingga proses analisis Legal Opinion selesai 100%'
+                : 'Ekspor Ringkasan Eksekutif 1 halaman khusus pimpinan instansi dan kepala daerah'
+            }
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Ringkasan 1 Hal.</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportDocx}
-            disabled={!hasContent || isExporting !== null}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 ${
+            disabled={isExportLocked || isExporting !== null}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
               isLight
                 ? 'bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-300'
                 : 'bg-blue-950/70 hover:bg-blue-900 text-blue-200 border-blue-600/50'
             }`}
-            title="Export to Word (.docx)"
+            title={
+              isExportLocked
+                ? 'Terkunci hingga proses analisis Legal Opinion selesai 100%'
+                : 'Export to Word (.docx)'
+            }
           >
             {isExporting === 'docx' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -599,13 +774,17 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
           <button
             type="button"
             onClick={handleExportPdf}
-            disabled={!hasContent || isExporting !== null}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 ${
+            disabled={isExportLocked || isExporting !== null}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0 ${
               isLight
                 ? 'bg-red-50 hover:bg-red-100 text-red-800 border-red-300'
                 : 'bg-rose-950/70 hover:bg-rose-900 text-rose-200 border-rose-600/50'
             }`}
-            title="Export to PDF (.pdf)"
+            title={
+              isExportLocked
+                ? 'Terkunci hingga proses analisis Legal Opinion selesai 100%'
+                : 'Export to PDF (.pdf)'
+            }
           >
             {isExporting === 'pdf' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -613,6 +792,44 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
               <FileDown className="w-3.5 h-3.5" />
             )}
             <span>Export PDF (.pdf)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportTxt}
+            disabled={!hasContent || isExporting !== null}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
+              isLight
+                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                : 'bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border-emerald-600/50'
+            }`}
+            title="Export Plain Text (.txt)"
+          >
+            {isExporting === 'txt' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <FileType className="w-3.5 h-3.5" />
+            )}
+            <span>.TXT</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportJson}
+            disabled={!hasContent || isExporting !== null}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
+              isLight
+                ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                : 'bg-amber-950/70 hover:bg-amber-900 text-amber-200 border-amber-600/50'
+            }`}
+            title="Export Structured JSON (.json)"
+          >
+            {isExporting === 'json' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Braces className="w-3.5 h-3.5" />
+            )}
+            <span>.JSON</span>
           </button>
 
           <button
@@ -710,7 +927,7 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
 
       {/* Body Area: Preview / Edit / Split */}
       <div
-        className={`flex-1 min-h-0 ${
+        className={`flex-1 min-h-0 min-w-0 ${
           viewMode === 'split' ? 'grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-slate-300/40' : 'flex flex-col'
         }`}
       >
@@ -720,20 +937,14 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
             value={markdown}
             onChange={(e) => onMarkdownChange(e.target.value)}
             placeholder="Draf Pendapat Hukum (Legal Opinion) akan muncul otomatis saat Anda berkonsultasi di panel kiri, atau ketik langsung di sini..."
-            className={`w-full flex-1 p-4 font-mono text-xs leading-relaxed outline-none resize-none overflow-y-auto ${
-              isLight
-                ? 'bg-slate-50 text-slate-900 placeholder:text-slate-400'
-                : theme === 'amber-crimson'
-                ? 'bg-[#0D101B] text-slate-100 placeholder:text-slate-600'
-                : 'bg-slate-950 text-slate-100 placeholder:text-slate-600'
-            }`}
+            className="w-full min-w-0 flex-1 p-4 font-mono text-xs leading-relaxed outline-none resize-none overflow-y-auto bg-white text-[#0F172A] placeholder:text-slate-400"
           />
         )}
 
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div
             ref={previewRef}
-            className={`flex-1 overflow-y-auto p-4 sm:p-6 ${
+            className={`flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 ${
               isLight
                 ? 'bg-slate-100/80'
                 : theme === 'amber-crimson'
@@ -741,26 +952,10 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
                 : 'bg-slate-950/60'
             }`}
           >
-            {/* Paper Sheet */}
-            <div
-              className={`legal-document-body max-w-3xl mx-auto rounded-xl border shadow-lg px-5 sm:px-9 py-6 sm:py-8 transition-colors ${
-                isLight
-                  ? 'bg-white border-slate-300 shadow-slate-200/90'
-                  : theme === 'amber-crimson'
-                  ? 'bg-[#141826] border-[#3B2836]'
-                  : 'bg-slate-900 border-slate-800'
-              }`}
-            >
+            {/* Always-White Paper Sheet */}
+            <div className="legal-document-body max-w-3xl mx-auto min-w-0 rounded-xl border border-slate-300 bg-white text-[#0F172A] shadow-lg px-5 sm:px-9 py-6 sm:py-8 transition-colors">
               {/* Kop Resmi Legal Opinion dengan Logo Justitia 3x3 cm Terpusat */}
-              <div
-                className={`text-center pb-4 mb-5 border-b-4 border-double ${
-                  isLight
-                    ? 'border-slate-800'
-                    : theme === 'amber-crimson'
-                    ? 'border-rose-500/60'
-                    : 'border-slate-600'
-                }`}
-              >
+              <div className="text-center pb-4 mb-5 border-b-4 border-double border-slate-800">
                 <img
                   src={JUSTITIA_LOGO_URL}
                   alt="Logo Justitia"
@@ -768,29 +963,19 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
                 />
                 <div
                   className={`text-[10px] font-bold tracking-[0.2em] uppercase ${
-                    isLight
-                      ? 'text-emerald-800'
-                      : theme === 'amber-crimson'
-                      ? 'text-amber-300'
-                      : 'text-emerald-400'
+                    theme === 'amber-crimson' ? 'text-[#92400E]' : 'text-[#064E3B]'
                   }`}
                 >
-                  ADHI LEGAL DRAFTING SYSTEM
+                  ADHI LEXIA — ADHI LEGAL EXPERT &amp; INTELLIGENCE ASSISTANT
                 </div>
                 <div
-                  className={`text-base sm:text-lg font-bold tracking-wider uppercase mt-0.5 ${
-                    isLight ? 'text-slate-900' : 'text-slate-50'
-                  }`}
+                  className="text-base sm:text-lg font-bold tracking-wider uppercase mt-0.5 text-[#090D16]"
                   style={{ fontFamily: "'Cinzel', 'Times New Roman', serif" }}
                 >
                   PENDAPAT HUKUM (LEGAL OPINION)
                 </div>
-                <div
-                  className={`text-[10px] font-medium mt-1 ${
-                    isLight ? 'text-slate-600' : 'text-slate-400'
-                  }`}
-                >
-                  Strict Anti-Hallucination &bull; Citation Grounded &bull; Format Standar Profesi Hukum (IRAC)
+                <div className="text-[10px] font-medium mt-1 text-[#1E293B]">
+                  Strict Anti-Hallucination &bull; Citation Grounded &bull; Format Standar Profesi Hukum ({activeMethod})
                 </div>
               </div>
 
@@ -800,45 +985,17 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
                     {previewMarkdown}
                   </ReactMarkdown>
                   {isStreaming && (
-                    <span
-                      className={`inline-block w-2 h-4 ml-1 align-middle animate-pulse ${
-                        isLight
-                          ? 'bg-emerald-700'
-                          : theme === 'amber-crimson'
-                          ? 'bg-amber-300'
-                          : 'bg-emerald-400'
-                      }`}
-                    />
+                    <span className="inline-block w-2 h-4 ml-1 align-middle animate-pulse bg-[#064E3B]" />
                   )}
 
                   {/* Grounded Citations Card di bawah Bagian VI Daftar Sitasi & Referensi Hukum */}
                   {groundedSources.length > 0 && (
-                    <div
-                      className={`mt-6 rounded-xl border p-4 space-y-2.5 ${
-                        isLight
-                          ? 'bg-emerald-50/70 border-emerald-200'
-                          : theme === 'amber-crimson'
-                          ? 'bg-rose-950/25 border-rose-500/35'
-                          : 'bg-slate-950/70 border-emerald-500/35'
-                      }`}
-                    >
-                      <div
-                        className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
-                          isLight
-                            ? 'text-emerald-900'
-                            : theme === 'amber-crimson'
-                            ? 'text-amber-300'
-                            : 'text-emerald-300'
-                        }`}
-                      >
+                    <div className="mt-6 rounded-xl border border-emerald-300 bg-emerald-50/75 p-4 space-y-2.5">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#065F46]">
                         <Globe className="w-4 h-4 shrink-0" />
                         <span>Sumber Regulasi Terverifikasi (JDIH / BPK)</span>
                       </div>
-                      <p
-                        className={`text-[11px] ${
-                          isLight ? 'text-slate-600' : 'text-slate-400'
-                        }`}
-                      >
+                      <p className="text-[11px] text-[#1E293B]">
                         Klik tautan di bawah ini untuk memverifikasi naskah asli dan status
                         keberlakuan peraturan langsung di portal resmi:
                       </p>
@@ -849,29 +1006,19 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
                             href={src.uri}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`flex items-start justify-between gap-2 p-2.5 rounded-lg border text-xs transition-colors ${
-                              isLight
-                                ? 'bg-white hover:bg-emerald-100/60 border-emerald-200 text-slate-900'
-                                : theme === 'amber-crimson'
-                                ? 'bg-[#171B2A] hover:bg-rose-950/50 border-[#4A2536] text-slate-100'
-                                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-100'
-                            }`}
+                            className="flex items-start justify-between gap-2 p-2.5 rounded-lg border text-xs transition-colors bg-white hover:bg-emerald-100/70 border-emerald-300 text-[#0F172A]"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-[11px] leading-snug line-clamp-2">
+                              <div className="font-semibold text-[11px] leading-snug line-clamp-2 text-[#090D16]">
                                 {src.title}
                               </div>
                               {src.domain && (
-                                <div
-                                  className={`text-[10px] mt-0.5 ${
-                                    isLight ? 'text-emerald-700' : 'text-cyan-400'
-                                  }`}
-                                >
+                                <div className="text-[10px] mt-0.5 text-[#065F46] font-medium">
                                   {src.domain}
                                 </div>
                               )}
                             </div>
-                            <ExternalLink className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-70" />
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#065F46]" />
                           </a>
                         ))}
                       </div>
@@ -883,47 +1030,103 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
                       <div
                         className={`mt-5 rounded-xl border px-3.5 py-2.5 text-[11px] flex items-start gap-2 ${
                           groundingMode === 'closed-mode'
-                            ? isLight
-                              ? 'bg-slate-100 border-slate-300 text-slate-800'
-                              : 'bg-slate-900/90 border-amber-500/40 text-amber-200'
-                            : isLight
-                            ? 'bg-amber-50 border-amber-200 text-amber-900'
-                            : 'bg-amber-950/40 border-amber-500/35 text-amber-200'
+                            ? 'bg-slate-100 border-slate-300 text-[#0F172A]'
+                            : 'bg-amber-50 border-amber-300 text-amber-950'
                         }`}
                       >
                         {groundingMode === 'closed-mode' ? (
-                          <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+                          <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                         ) : (
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                         )}
                         <span className="leading-relaxed">{groundingNotice}</span>
                       </div>
                     )}
+
+                  {isDevilAdvocateRunning && (
+                    <div
+                      ref={devilAdvocatePanelRef}
+                      className="mt-6 rounded-xl border-2 border-amber-300 bg-amber-50/95 px-4 py-3.5 text-amber-950 flex items-center gap-3 font-sans shadow-xs"
+                    >
+                      <Loader2 className="w-4 h-4 animate-spin text-amber-700 shrink-0" />
+                      <span className="text-xs font-semibold">
+                        Menguji ketahanan argumen &amp; mencari celah hukum...
+                      </span>
+                    </div>
+                  )}
+
+                  {!isDevilAdvocateRunning && devilAdvocateResult && (
+                    <div
+                      ref={devilAdvocatePanelRef}
+                      className="mt-6 rounded-xl border-2 border-amber-300 bg-amber-50/95 p-4 sm:p-5 text-[#0F172A] shadow-sm font-sans"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-amber-300/80">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-sm font-extrabold uppercase tracking-wide text-amber-950">
+                            🛡️ CATATAN AUDIT KRITIS &amp; UJI KELEMAHAN ANALISIS
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={handleApplyDevilAdvocateCorrections}
+                            disabled={isApplyingCorrections || devilAdvocateResult.applied}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-700 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed whitespace-nowrap"
+                            title="Revisi otomatis Bagian IV & V serta selaraskan sitasi, istilah hukum, dan typo redaksional"
+                          >
+                            {isApplyingCorrections ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                <span>Menerapkan koreksi...</span>
+                              </>
+                            ) : (
+                              <span>
+                                {devilAdvocateResult.applied
+                                  ? '✓ Koreksi Sudah Diterapkan'
+                                  : '✨ Terapkan Koreksi ke Naskah Utama'}
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleInsertDevilAdvocate}
+                            disabled={devilAdvocateResult.inserted || isApplyingCorrections}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+                          >
+                            <PlusCircle className="w-3.5 h-3.5" />
+                            <span>
+                              {devilAdvocateResult.inserted ? 'Sudah Disisipkan' : 'Sisipkan ke Naskah'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isApplyingCorrections}
+                            onClick={() => setDevilAdvocateResult(null)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-950 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Tutup</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="text-xs sm:text-[13px] leading-relaxed text-[#0F172A]">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                          {devilAdvocateResult.markdown}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
                 </article>
               ) : (
                 <div className="py-12 text-center space-y-3">
-                  <div
-                    className={`w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border ${
-                      isLight
-                        ? 'bg-slate-50 border-slate-200 text-slate-400'
-                        : 'bg-slate-800/80 border-slate-700 text-slate-500'
-                    }`}
-                  >
+                  <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border bg-slate-100 border-slate-300 text-[#064E3B]">
                     <Scale className="w-6 h-6" />
                   </div>
                   <div className="space-y-1 max-w-md mx-auto">
-                    <p
-                      className={`text-sm font-bold ${
-                        isLight ? 'text-slate-700' : 'text-slate-200'
-                      }`}
-                    >
+                    <p className="text-sm font-bold text-[#090D16]">
                       Menunggu Konsultasi Hukum
                     </p>
-                    <p
-                      className={`text-xs leading-relaxed ${
-                        isLight ? 'text-slate-500' : 'text-slate-400'
-                      }`}
-                    >
+                    <p className="text-xs leading-relaxed text-[#1E293B]">
                       Draf formal <strong>Legal Opinion</strong> (Posisi Kasus, Isu Hukum, Dasar
                       Hukum, Analisis Yuridis &amp; Kritik Risiko, Kesimpulan/Rekomendasi, serta
                       Daftar Sitasi) akan tampil otomatis secara <em>live streaming</em> di sini.
@@ -935,6 +1138,82 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
           </div>
         )}
       </div>
+
+      {viewMode === 'edit' && (isDevilAdvocateRunning || devilAdvocateResult) && (
+        <div className="max-h-72 overflow-y-auto px-4 pb-4 bg-white border-t border-slate-200 shrink-0">
+          {isDevilAdvocateRunning ? (
+            <div
+              ref={devilAdvocatePanelRef}
+              className="mt-3 rounded-xl border-2 border-amber-300 bg-amber-50/95 px-4 py-3.5 text-amber-950 flex items-center gap-3 font-sans shadow-xs"
+            >
+              <Loader2 className="w-4 h-4 animate-spin text-amber-700 shrink-0" />
+              <span className="text-xs font-semibold">
+                Menguji ketahanan argumen &amp; mencari celah hukum...
+              </span>
+            </div>
+          ) : (
+            devilAdvocateResult && (
+              <div
+                ref={devilAdvocatePanelRef}
+                className="mt-3 rounded-xl border-2 border-amber-300 bg-amber-50/95 p-4 text-[#0F172A] shadow-sm font-sans"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-amber-300/80">
+                  <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-amber-950">
+                    🛡️ CATATAN AUDIT KRITIS &amp; UJI KELEMAHAN ANALISIS
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleApplyDevilAdvocateCorrections}
+                      disabled={isApplyingCorrections || devilAdvocateResult.applied}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-700 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed whitespace-nowrap"
+                      title="Revisi otomatis Bagian IV & V serta selaraskan sitasi, istilah hukum, dan typo redaksional"
+                    >
+                      {isApplyingCorrections ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                          <span>Menerapkan koreksi...</span>
+                        </>
+                      ) : (
+                        <span>
+                          {devilAdvocateResult.applied
+                            ? '✓ Koreksi Sudah Diterapkan'
+                            : '✨ Terapkan Koreksi ke Naskah Utama'}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInsertDevilAdvocate}
+                      disabled={devilAdvocateResult.inserted || isApplyingCorrections}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>
+                        {devilAdvocateResult.inserted ? 'Sudah Disisipkan' : 'Sisipkan ke Naskah'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isApplyingCorrections}
+                      onClick={() => setDevilAdvocateResult(null)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-950 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tutup</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="text-xs sm:text-[13px] leading-relaxed text-[#0F172A]">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                    {devilAdvocateResult.markdown}
+                  </ReactMarkdown>
+                </div>
+              </div>
+            )
+          )}
+        </div>
+      )}
 
       {/* Bottom Word Counter Bar */}
       <div
@@ -980,9 +1259,18 @@ export const LegalOpinionDocumentEditor: React.FC<LegalOpinionDocumentEditorProp
           </span>
         </div>
         <span className="text-[10px] text-slate-500">
-          Target IV. Analisis: ±800 kata (5 Sub-Dimensi)
+          Target {activeMethod === 'IRAC' ? 'III' : 'IV'}. Analisis: ±800 kata (5 Sub-Dimensi)
         </span>
       </div>
+
+      <ExecutiveBriefModal
+        isOpen={isBriefModalOpen}
+        onClose={() => setIsBriefModalOpen(false)}
+        moduleType="legal_opinion"
+        documentMarkdown={markdown}
+        contextLabel={`Legal Opinion (${activeMethod}) — ${extractLegalOpinionTitle(markdown)}`}
+        defaultFilenameBase={`Legal_Opinion_${activeMethod}`}
+      />
     </div>
   );
 };

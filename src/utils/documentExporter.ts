@@ -32,6 +32,12 @@ import {
   ImageRun,
 } from 'docx';
 import { saveAs } from 'file-saver';
+import type {
+  ExecutiveBriefData,
+  ExecutiveBriefDecisionStatus,
+  ExecutiveBriefRiskLevel,
+  GroundedSourceItem,
+} from '../types';
 
 async function loadLogoAsset(
   logoUrl?: string
@@ -364,7 +370,7 @@ export async function exportToDocx(
         spacing: { after: 40 },
         children: [
           new TextRun({
-            text: 'ADHI LEGAL DRAFTING SYSTEM',
+            text: 'ADHI LEXIA — Adhi Legal Expert & Intelligence Assistant',
             bold: true,
             size: 18,
             font: 'Calibri',
@@ -893,7 +899,7 @@ export async function exportToDocx(
             },
           }),
           new TextRun({
-            text: `  ${options.runningHeader || 'ADHI LEGISLATIVE ENGINE • TELAAHAN YURIDIS & AUDIT LEGAL DRAFTING'}`,
+            text: `  ${options.runningHeader || 'ADHI LEXIA • TELAAHAN YURIDIS & AUDIT LEGAL DRAFTING'}`,
             size: 16,
             bold: true,
             font: 'Times New Roman',
@@ -992,7 +998,7 @@ export async function exportToPdf(
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(50, 50, 50);
-  doc.text('ADHI LEGAL DRAFTING SYSTEM - SEKTOR KESEHATAN DAERAH', marginLeft, 15);
+  doc.text('ADHI LEXIA — Adhi Legal Expert & Intelligence Assistant', marginLeft, 15);
   doc.setFont('times', 'normal');
   doc.setFontSize(8);
   doc.text('Standar JDIH Berdasarkan UU No. 17/2023 & PP No. 28/2024', marginLeft, 19);
@@ -1111,7 +1117,7 @@ export async function exportToPdf(
     doc.setFontSize(8.5);
     doc.setTextColor(100, 100, 100);
     doc.text(
-      `ADHI LEGAL DRAFTING SYSTEM - Halaman ${p} dari ${totalPages}`,
+      `ADHI LEXIA - Halaman ${p} dari ${totalPages}`,
       pageWidth / 2,
       pageHeight - 10,
       { align: 'center' }
@@ -1141,7 +1147,7 @@ export async function exportAuditReportToPdf(
   const headerSubtitle =
     options.headerSubtitle ||
     'Lampiran Telaahan Staf • Batu Uji: UU No. 12/2011 jo. UU 15/2019 & UU 13/2022 • Permendagri No. 80/2015 jo. 120/2018';
-  const footerLabel = options.footerLabel || 'ADHI LEGISLATIVE ENGINE — Telaahan Yuridis & Audit Legal Drafting';
+  const footerLabel = options.footerLabel || 'ADHI LEXIA — Telaahan Yuridis & Audit Legal Drafting';
 
   // A4 Landscape gives crisp breathing room for 4-col and 5-col comparison matrices
   const doc = new jsPDF({
@@ -1174,7 +1180,7 @@ export async function exportAuditReportToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(4, 120, 87);
-      doc.text('ADHI LEGAL DRAFTING SYSTEM', pageWidth / 2, 40.5, { align: 'center' });
+      doc.text('ADHI LEXIA — Adhi Legal Expert & Intelligence Assistant', pageWidth / 2, 40.5, { align: 'center' });
       doc.setFont('times', 'bold');
       doc.setFontSize(13.5);
       doc.setTextColor(15, 23, 42);
@@ -1502,7 +1508,7 @@ export async function exportLegalOpinionToPdf(
     options.headerSubtitle || 'KONSULTASI YURIDIS & ANALISIS HUKUM • STRICT ANTI-HALLUCINATION';
   const headerBasis =
     options.headerBasis || 'Citation Grounded • Format Standar Profesi Hukum (IRAC)';
-  const footerLabel = options.footerLabel || 'ADHI LEGAL DRAFTING SYSTEM — Pendapat Hukum (Legal Opinion)';
+  const footerLabel = options.footerLabel || 'ADHI LEXIA — Pendapat Hukum (Legal Opinion)';
 
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -1533,7 +1539,7 @@ export async function exportLegalOpinionToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(4, 120, 87);
-      doc.text('ADHI LEGAL DRAFTING SYSTEM', pageWidth / 2, 40, { align: 'center' });
+      doc.text('ADHI LEXIA — Adhi Legal Expert & Intelligence Assistant', pageWidth / 2, 40, { align: 'center' });
       doc.setFont('times', 'bold');
       doc.setFontSize(13.5);
       doc.setTextColor(15, 23, 42);
@@ -2721,3 +2727,1868 @@ export async function exportTelaahanStafToPdf(
 
   doc.save(targetFilename);
 }
+
+/* ============================================================================
+   PLAIN TEXT (.TXT) & STRUCTURED JSON (.JSON) LEGAL DOCUMENT EXPORTERS
+   ============================================================================ */
+
+export interface PlainTextExportOptions {
+  filename?: string;
+  title?: string;
+  documentCategory?: string;
+  headerTitle?: string;
+  headerSubtitle?: string;
+  headerBasis?: string;
+  includeHeaderBanner?: boolean;
+}
+
+export interface StructuredJsonTable {
+  headers: string[];
+  rows: Array<Record<string, string>>;
+}
+
+export interface StructuredJsonList {
+  ordered: boolean;
+  items: string[];
+}
+
+export interface StructuredLegalDocumentSection {
+  level: number;
+  heading: string;
+  paragraphs: string[];
+  lists: StructuredJsonList[];
+  blockquotes: string[];
+  tables: StructuredJsonTable[];
+  subsections: StructuredLegalDocumentSection[];
+}
+
+export interface StructuredLegalDocumentExport {
+  schemaVersion: '1.0';
+  application: 'ADHI LEXIA';
+  exportedAt: string;
+  document: {
+    title: string;
+    category: string;
+    subType?: string;
+    modelUsed?: string;
+    theme?: string;
+    statistics: {
+      wordCount: number;
+      characterCount: number;
+      sectionCount: number;
+      tableCount: number;
+      citationCount: number;
+    };
+    metadata?: Record<string, unknown>;
+    identityBlock?: Array<{ label: string; value: string }>;
+    signatureBlock?: string[];
+    citations: string[];
+    groundedSources?: GroundedSourceItem[];
+    sections: StructuredLegalDocumentSection[];
+    bundleParts?: {
+      naskahAkademik?: string;
+      draftRegulasi?: string;
+      penjelasanAkademis?: string;
+    };
+    plainText: string;
+    rawMarkdown: string;
+  };
+}
+
+export interface StructuredJsonExportOptions {
+  filename?: string;
+  title?: string;
+  documentCategory?: string;
+  subType?: string;
+  modelUsed?: string;
+  theme?: string;
+  metadata?: Record<string, unknown>;
+  groundedSources?: GroundedSourceItem[];
+  bundleParts?: {
+    naskahAkademik?: string;
+    draftRegulasi?: string;
+    penjelasanAkademis?: string;
+  };
+}
+
+function stripFrontmatterAndComments(rawMarkdown: string): {
+  body: string;
+  frontmatter: Record<string, string>;
+  signatureBlock: string[];
+} {
+  let normalized = (rawMarkdown || '').replace(/\r\n/g, '\n');
+  const frontmatter: Record<string, string> = {};
+
+  const fmMatch = normalized.match(/^---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/);
+  if (fmMatch) {
+    for (const line of fmMatch[1].split('\n')) {
+      const kv = line.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.+)$/);
+      if (kv) {
+        frontmatter[kv[1].trim()] = kv[2].trim().replace(/^["']|["']$/g, '');
+      }
+    }
+    normalized = normalized.slice(fmMatch[0].length);
+  }
+
+  const signatureBlock: string[] = [];
+  const sigMatch = normalized.match(/<!--\s*TTD_START\s*-->([\s\S]*?)<!--\s*TTD_END\s*-->/i);
+  if (sigMatch) {
+    for (const line of sigMatch[1].split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed && !/^\[Ruang Tanda Tangan\]$/i.test(trimmed)) {
+        signatureBlock.push(stripInlineMarkdownText(trimmed));
+      }
+    }
+    normalized = normalized.replace(/<!--\s*TTD_START\s*-->/gi, '').replace(/<!--\s*TTD_END\s*-->/gi, '');
+  }
+
+  normalized = normalized
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\[Ruang Tanda Tangan\]/gi, '');
+
+  return { body: normalized.trim(), frontmatter, signatureBlock };
+}
+
+function stripInlineMarkdownText(text: string): string {
+  return (text || '')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)')
+    .replace(/\*\*\*([\s\S]+?)\*\*\*/g, '$1')
+    .replace(/\*\*([\s\S]+?)\*\*/g, '$1')
+    .replace(/___([\s\S]+?)___/g, '$1')
+    .replace(/__([\s\S]+?)__/g, '$1')
+    .replace(/(?<!\*)\*([^*]+?)\*(?!\*)/g, '$1')
+    .replace(/(?<!_)_([^_]+?)_(?!_)/g, '$1')
+    .replace(/`([^`]+?)`/g, '$1')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/\u00A0/g, ' ')
+    .trim();
+}
+
+function formatPlainTextTable(tableLines: string[]): string[] {
+  const validRows = tableLines.filter((l) => !/^[\|\s\-:]+$/.test(l));
+  if (validRows.length === 0) return [];
+
+  const parsed = validRows.map((row) =>
+    row
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => stripInlineMarkdownText(cell))
+  );
+
+  const colCount = Math.max(...parsed.map((r) => r.length), 1);
+  const colWidths = Array.from({ length: colCount }, (_, colIdx) => {
+    const maxLen = Math.max(...parsed.map((r) => (r[colIdx] || '').length), 3);
+    return Math.min(maxLen, 42);
+  });
+
+  const formatRow = (cells: string[]) =>
+    `| ${Array.from({ length: colCount }, (_, idx) => {
+      const val = cells[idx] || '';
+      return val.length >= colWidths[idx] ? val : val.padEnd(colWidths[idx], ' ');
+    }).join(' | ')} |`;
+
+  const separator = `+-${colWidths.map((w) => '-'.repeat(w)).join('-+-')}-+`;
+  const output: string[] = [separator, formatRow(parsed[0]), separator];
+  for (let r = 1; r < parsed.length; r++) {
+    output.push(formatRow(parsed[r]));
+  }
+  output.push(separator);
+  return output;
+}
+
+/**
+ * Mengonversi naskah hukum Markdown menjadi Teks Polos (.txt) yang rapi, bersih, dan siap baca.
+ */
+export function markdownToPlainText(
+  markdownContent: string,
+  options: PlainTextExportOptions = {}
+): string {
+  const { body } = stripFrontmatterAndComments(markdownContent);
+  const lines = body.split('\n');
+  const out: string[] = [];
+
+  if (options.includeHeaderBanner !== false) {
+    const divider = '='.repeat(76);
+    out.push(divider);
+    out.push('ADHI LEXIA — Adhi Legal Expert & Intelligence Assistant');
+    if (options.headerTitle) out.push(options.headerTitle.toUpperCase());
+    else if (options.title) out.push(options.title.toUpperCase());
+    if (options.headerSubtitle) out.push(options.headerSubtitle);
+    if (options.headerBasis) out.push(options.headerBasis);
+    out.push(divider);
+    out.push('');
+  }
+
+  let i = 0;
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      if (out.length > 0 && out[out.length - 1] !== '') {
+        out.push('');
+      }
+      i++;
+      continue;
+    }
+
+    // Markdown pipe table
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const tbl: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        tbl.push(lines[i].trim());
+        i++;
+      }
+      out.push(...formatPlainTextTable(tbl));
+      out.push('');
+      continue;
+    }
+
+    // Headings
+    if (trimmed.startsWith('# ')) {
+      const h = stripInlineMarkdownText(trimmed.slice(2)).toUpperCase();
+      out.push(h);
+      out.push('='.repeat(Math.min(Math.max(h.length, 16), 76)));
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith('## ')) {
+      const h = stripInlineMarkdownText(trimmed.slice(3));
+      out.push('');
+      out.push(h);
+      out.push('-'.repeat(Math.min(Math.max(h.length, 12), 76)));
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith('### ') || trimmed.startsWith('#### ')) {
+      const h = stripInlineMarkdownText(trimmed.replace(/^#{3,4}\s+/, ''));
+      out.push('');
+      out.push(h);
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^(\-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      out.push('-'.repeat(60));
+      i++;
+      continue;
+    }
+
+    // Blockquote
+    if (trimmed.startsWith('>')) {
+      const q = stripInlineMarkdownText(trimmed.replace(/^>\s*/, ''));
+      if (q) out.push(`  [CATATAN] ${q}`);
+      i++;
+      continue;
+    }
+
+    // Bullet list
+    const bulletMatch = rawLine.match(/^(\s*)([\*\-\+])\s+(.*)$/);
+    if (bulletMatch) {
+      const indent = ' '.repeat(Math.min(bulletMatch[1].length, 8));
+      out.push(`${indent}• ${stripInlineMarkdownText(bulletMatch[3])}`);
+      i++;
+      continue;
+    }
+
+    // Ordered / legal list
+    const orderedMatch = rawLine.match(/^(\s*)(\d+\.|\([0-9]+\)|[a-zA-Z]\.|\([a-zA-Z]\)|\d+\))\s+(.*)$/);
+    if (orderedMatch) {
+      const indent = ' '.repeat(Math.min(orderedMatch[1].length, 8));
+      out.push(`${indent}${orderedMatch[2]} ${stripInlineMarkdownText(orderedMatch[3])}`);
+      i++;
+      continue;
+    }
+
+    // Normal paragraph
+    out.push(stripInlineMarkdownText(trimmed));
+    i++;
+  }
+
+  while (out.length > 0 && out[out.length - 1] === '') {
+    out.pop();
+  }
+
+  if (options.includeHeaderBanner !== false) {
+    out.push('');
+    out.push('-'.repeat(76));
+    out.push(`Diekspor oleh ADHI LEXIA pada ${new Date().toISOString()}`);
+  }
+
+  return out.join('\n') + '\n';
+}
+
+/**
+ * Ekspor dokumen hukum ke format Plain Text (.txt) UTF-8.
+ */
+export async function exportToPlainText(
+  markdownContent: string,
+  options: PlainTextExportOptions = {}
+): Promise<void> {
+  const baseFilename = options.filename || 'Dokumen_Hukum_ADHI_LEXIA.txt';
+  const targetFilename = baseFilename.endsWith('.txt') ? baseFilename : `${baseFilename}.txt`;
+  const plainText = markdownToPlainText(markdownContent, options);
+  const blob = new Blob([plainText], { type: 'text/plain;charset=utf-8' });
+  await triggerBrowserDownload(blob, targetFilename);
+}
+
+/**
+ * Mengurai naskah hukum Markdown menjadi objek JSON terstruktur (Structured Legal JSON Schema v1.0).
+ */
+export function buildStructuredLegalJson(
+  markdownContent: string,
+  options: StructuredJsonExportOptions = {}
+): StructuredLegalDocumentExport {
+  const { body, frontmatter, signatureBlock } = stripFrontmatterAndComments(markdownContent);
+  const lines = body.split('\n');
+
+  const citationsSet = new Set<string>();
+  const citationMatches = body.match(/\[(?:Sumber|Perlu klarifikasi|Memerlukan verifikasi)[^\]]+\]/gi) || [];
+  for (const c of citationMatches) {
+    citationsSet.add(c.trim());
+  }
+
+  const identityBlock: Array<{ label: string; value: string }> = [];
+  const rootSections: StructuredLegalDocumentSection[] = [];
+  let currentTopSection: StructuredLegalDocumentSection | null = null;
+  let currentSubSection: StructuredLegalDocumentSection | null = null;
+  let fallbackHeadingTitle = options.title || 'Dokumen Utama';
+  let tableCount = 0;
+
+  const ensureActiveTarget = (): StructuredLegalDocumentSection => {
+    if (currentSubSection) return currentSubSection;
+    if (currentTopSection) return currentTopSection;
+    currentTopSection = {
+      level: 1,
+      heading: fallbackHeadingTitle,
+      paragraphs: [],
+      lists: [],
+      blockquotes: [],
+      tables: [],
+      subsections: [],
+    };
+    rootSections.push(currentTopSection);
+    return currentTopSection;
+  };
+
+  let i = 0;
+  let detectedDocTitle = options.title || '';
+
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed || /^(\-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      i++;
+      continue;
+    }
+
+    // Markdown table
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const tblLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        tblLines.push(lines[i].trim());
+        i++;
+      }
+      const validRows = tblLines.filter((l) => !/^[\|\s\-:]+$/.test(l));
+      if (validRows.length > 0) {
+        const parsedRows = validRows.map((r) =>
+          r
+            .split('|')
+            .slice(1, -1)
+            .map((c) => stripInlineMarkdownText(c))
+        );
+
+        // Check if this is a Telaahan Staf 2-column identity table
+        const looksLikeIdentity =
+          parsedRows.length >= 3 &&
+          parsedRows[0].length <= 3 &&
+          parsedRows.every((r) => /^(kepada|dari|tanggal|nomor|sifat|lampiran|hal)/i.test(r[0] || ''));
+
+        if (looksLikeIdentity && identityBlock.length === 0) {
+          for (const r of parsedRows) {
+            const label = (r[0] || '').trim();
+            const value = (r[1] || '').replace(/^:\s*/, '').trim();
+            if (label) identityBlock.push({ label, value });
+          }
+          continue;
+        }
+
+        const headers = parsedRows[0].map((h, idx) => h || `kolom_${idx + 1}`);
+        const rows = parsedRows.slice(1).map((cells) => {
+          const record: Record<string, string> = {};
+          headers.forEach((h, idx) => {
+            record[h] = cells[idx] ?? '';
+          });
+          return record;
+        });
+
+        tableCount++;
+        ensureActiveTarget().tables.push({ headers, rows });
+      }
+      continue;
+    }
+
+    // Headings (#, ##, ###, ####)
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const heading = stripInlineMarkdownText(headingMatch[2]);
+
+      if (level === 1 && !detectedDocTitle) {
+        detectedDocTitle = heading;
+      }
+
+      if (level <= 2) {
+        const newSection: StructuredLegalDocumentSection = {
+          level,
+          heading,
+          paragraphs: [],
+          lists: [],
+          blockquotes: [],
+          tables: [],
+          subsections: [],
+        };
+        rootSections.push(newSection);
+        currentTopSection = newSection;
+        currentSubSection = null;
+      } else {
+        if (!currentTopSection) {
+          currentTopSection = {
+            level: 1,
+            heading: fallbackHeadingTitle,
+            paragraphs: [],
+            lists: [],
+            blockquotes: [],
+            tables: [],
+            subsections: [],
+          };
+          rootSections.push(currentTopSection);
+        }
+        const sub: StructuredLegalDocumentSection = {
+          level,
+          heading,
+          paragraphs: [],
+          lists: [],
+          blockquotes: [],
+          tables: [],
+          subsections: [],
+        };
+        currentTopSection.subsections.push(sub);
+        currentSubSection = sub;
+      }
+      i++;
+      continue;
+    }
+
+    // Blockquote
+    if (trimmed.startsWith('>')) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        const q = stripInlineMarkdownText(lines[i].trim().replace(/^>\s*/, ''));
+        if (q) quoteLines.push(q);
+        i++;
+      }
+      if (quoteLines.length > 0) {
+        ensureActiveTarget().blockquotes.push(quoteLines.join(' '));
+      }
+      continue;
+    }
+
+    // Bullet list group
+    if (/^(\s*)([\*\-\+])\s+/.test(rawLine)) {
+      const items: string[] = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s*)([\*\-\+])\s+(.*)$/);
+        if (!m) break;
+        items.push(stripInlineMarkdownText(m[3]));
+        i++;
+      }
+      if (items.length > 0) {
+        ensureActiveTarget().lists.push({ ordered: false, items });
+      }
+      continue;
+    }
+
+    // Ordered / legal numbered list group
+    if (/^(\s*)(\d+\.|\([0-9]+\)|[a-zA-Z]\.|\([a-zA-Z]\)|\d+\))\s+/.test(rawLine)) {
+      const items: string[] = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s*)(\d+\.|\([0-9]+\)|[a-zA-Z]\.|\([a-zA-Z]\)|\d+\))\s+(.*)$/);
+        if (!m) break;
+        items.push(`${m[2]} ${stripInlineMarkdownText(m[3])}`);
+        i++;
+      }
+      if (items.length > 0) {
+        ensureActiveTarget().lists.push({ ordered: true, items });
+      }
+      continue;
+    }
+
+    // Standard paragraph
+    const cleanPara = stripInlineMarkdownText(trimmed);
+    if (cleanPara) {
+      ensureActiveTarget().paragraphs.push(cleanPara);
+    }
+    i++;
+  }
+
+  const plainText = markdownToPlainText(markdownContent, { includeHeaderBanner: false });
+  const words = plainText.trim() ? plainText.trim().split(/\s+/).filter(Boolean).length : 0;
+
+  const mergedMetadata: Record<string, unknown> = {
+    ...(Object.keys(frontmatter).length > 0 ? { frontmatter } : {}),
+    ...(options.metadata || {}),
+  };
+
+  const countTotalSections = (secs: StructuredLegalDocumentSection[]): number =>
+    secs.reduce((sum, s) => sum + 1 + countTotalSections(s.subsections), 0);
+
+  return {
+    schemaVersion: '1.0',
+    application: 'ADHI LEXIA',
+    exportedAt: new Date().toISOString(),
+    document: {
+      title: detectedDocTitle || options.title || 'Dokumen Hukum ADHI LEXIA',
+      category: options.documentCategory || 'legal_document',
+      ...(options.subType ? { subType: options.subType } : {}),
+      ...(options.modelUsed ? { modelUsed: options.modelUsed } : {}),
+      ...(options.theme ? { theme: options.theme } : {}),
+      statistics: {
+        wordCount: words,
+        characterCount: plainText.length,
+        sectionCount: countTotalSections(rootSections),
+        tableCount,
+        citationCount: citationsSet.size,
+      },
+      ...(Object.keys(mergedMetadata).length > 0 ? { metadata: mergedMetadata } : {}),
+      ...(identityBlock.length > 0 ? { identityBlock } : {}),
+      ...(signatureBlock.length > 0 ? { signatureBlock } : {}),
+      citations: Array.from(citationsSet),
+      ...(options.groundedSources && options.groundedSources.length > 0
+        ? { groundedSources: options.groundedSources }
+        : {}),
+      sections: rootSections,
+      ...(options.bundleParts ? { bundleParts: options.bundleParts } : {}),
+      plainText,
+      rawMarkdown: body,
+    },
+  };
+}
+
+/**
+ * Ekspor dokumen hukum ke format Structured JSON (.json) UTF-8 berstandar skema ADHI LEXIA.
+ */
+export async function exportToStructuredJson(
+  markdownContent: string,
+  options: StructuredJsonExportOptions = {}
+): Promise<void> {
+  const baseFilename = options.filename || 'Dokumen_Hukum_ADHI_LEXIA.json';
+  const targetFilename = baseFilename.endsWith('.json') ? baseFilename : `${baseFilename}.json`;
+  const payload = buildStructuredLegalJson(markdownContent, options);
+  const jsonString = JSON.stringify(payload, null, 2);
+  const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+  await triggerBrowserDownload(blob, targetFilename);
+}
+
+export interface ExecutiveBriefExportOptions {
+  filename?: string;
+  logoUrl?: string;
+}
+
+function getBriefDecisionPalette(status: ExecutiveBriefDecisionStatus): {
+  bg: [number, number, number];
+  border: [number, number, number];
+  text: [number, number, number];
+  badgeFill: [number, number, number];
+  docxBg: string;
+  docxBorder: string;
+  docxText: string;
+  docxBadgeFill: string;
+} {
+  if (status === 'DITUNDA UNTUK PENYEMPURNAAN') {
+    return {
+      bg: [254, 242, 242],
+      border: [185, 28, 28],
+      text: [127, 29, 29],
+      badgeFill: [185, 28, 28],
+      docxBg: 'FEF2F2',
+      docxBorder: 'B91C1C',
+      docxText: '7F1D1D',
+      docxBadgeFill: 'B91C1C',
+    };
+  }
+  if (status === 'LAYAK DITETAPKAN') {
+    return {
+      bg: [236, 253, 245],
+      border: [4, 120, 87],
+      text: [6, 78, 59],
+      badgeFill: [4, 120, 87],
+      docxBg: 'ECFDF5',
+      docxBorder: '047857',
+      docxText: '064E3B',
+      docxBadgeFill: '047857',
+    };
+  }
+  if (status === 'SETUJUI DENGAN CATATAN REVISI') {
+    return {
+      bg: [255, 251, 235],
+      border: [180, 83, 9],
+      text: [120, 53, 15],
+      badgeFill: [180, 83, 9],
+      docxBg: 'FFFBEB',
+      docxBorder: 'B45309',
+      docxText: '78350F',
+      docxBadgeFill: 'B45309',
+    };
+  }
+  return {
+    bg: [240, 249, 255],
+    border: [3, 105, 161],
+    text: [12, 74, 110],
+    badgeFill: [3, 105, 161],
+    docxBg: 'F0F9FF',
+    docxBorder: '0369A1',
+    docxText: '0C4A6E',
+    docxBadgeFill: '0369A1',
+  };
+}
+
+function getBriefRiskPalette(level: ExecutiveBriefRiskLevel): {
+  bg: [number, number, number];
+  text: [number, number, number];
+  docxBg: string;
+  docxText: string;
+} {
+  if (level === 'KRITIS') {
+    return { bg: [254, 226, 226], text: [153, 27, 27], docxBg: 'FEE2E2', docxText: '991B1B' };
+  }
+  if (level === 'SEDANG') {
+    return { bg: [254, 243, 199], text: [146, 64, 14], docxBg: 'FEF3C7', docxText: '92400E' };
+  }
+  if (level === 'AMAN') {
+    return { bg: [209, 250, 229], text: [6, 95, 70], docxBg: 'D1FAE5', docxText: '065F46' };
+  }
+  return { bg: [224, 242, 254], text: [7, 89, 133], docxBg: 'E0F2FE', docxText: '075985' };
+}
+
+function formatBriefModuleLabel(mod: ExecutiveBriefData['sumberModul']): string {
+  if (mod === 'legal_opinion') return 'Legal Opinion';
+  if (mod === 'telaahan_staf') return 'Telaahan Staf';
+  return 'Legislative Draft Analyzer';
+}
+
+/**
+ * Ekspor Ringkasan Eksekutif khusus pimpinan instansi dan kepala daerah
+ * ke tepat SATU halaman PDF (A4 Portrait) yang padat, tegas, dan siap cetak.
+ */
+export async function exportExecutiveBriefToPdf(
+  brief: ExecutiveBriefData,
+  options: ExecutiveBriefExportOptions = {}
+): Promise<void> {
+  const filename = options.filename || 'Ringkasan_Eksekutif_Pimpinan_1_Halaman.pdf';
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth(); // 210
+  const pageHeight = doc.internal.pageSize.getHeight(); // 297
+  const marginX = 12;
+  const usableWidth = pageWidth - marginX * 2; // 186
+  const footerLineY = pageHeight - 10; // 287
+  const disposisiTopY = 250;
+  const contentBottomLimit = disposisiTopY - 3;
+
+  const logoAsset = await loadLogoAsset(options.logoUrl);
+  const decisionPalette = getBriefDecisionPalette(brief.rekomendasiKeputusan);
+
+  // Top institutional banner
+  doc.setFillColor(15, 23, 42); // slate-900
+  doc.rect(0, 0, pageWidth, 27, 'F');
+  doc.setFillColor(4, 120, 87); // emerald-700 accent strip
+  doc.rect(0, 27, pageWidth, 1.8, 'F');
+
+  let headerTextX = marginX;
+  if (logoAsset) {
+    try {
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(marginX, 5, 17, 17, 2.5, 2.5, 'F');
+      doc.addImage(logoAsset.dataUrl, 'PNG', marginX + 1, 6, 15, 15);
+      headerTextX = marginX + 21;
+    } catch {
+      headerTextX = marginX;
+    }
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.2);
+  doc.setTextColor(167, 243, 208); // emerald-200
+  doc.text('ADHI LEXIA  |  NOTA KEPUTUSAN EKSEKUTIF (1 HALAMAN)', headerTextX, 10.5);
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(14.5);
+  doc.setTextColor(255, 255, 255);
+  doc.text('RINGKASAN EKSEKUTIF PIMPINAN', headerTextX, 16.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  doc.setTextColor(203, 213, 225);
+  doc.text(
+    'Bahan Pengambilan Keputusan Kepala Daerah / Pimpinan Instansi',
+    headerTextX,
+    21.8
+  );
+
+  // Date & classification pill top-right
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.2);
+  doc.setTextColor(254, 243, 199);
+  doc.text(sanitizePdfText(brief.tanggalDokumen), pageWidth - marginX, 11.5, {
+    align: 'right',
+  });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.8);
+  doc.setTextColor(203, 213, 225);
+  doc.text(
+    `Sumber: ${formatBriefModuleLabel(brief.sumberModul)}`,
+    pageWidth - marginX,
+    16.5,
+    { align: 'right' }
+  );
+  doc.text('Halaman 1 dari 1', pageWidth - marginX, 21.5, { align: 'right' });
+
+  let y = 32.5;
+
+  // Metadata Box
+  const perihalWrapped = doc.splitTextToSize(sanitizePdfText(brief.perihal), usableWidth - 26);
+  const perihalLines = perihalWrapped.slice(0, 2);
+  const metaHeight = 10 + perihalLines.length * 4.1;
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(marginX, y, usableWidth, metaHeight, 1.8, 1.8, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.6);
+  doc.setTextColor(71, 85, 105);
+  doc.text('KEPADA', marginX + 3, y + 5);
+  doc.text('PERIHAL', marginX + 3, y + 10.2);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.4);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    sanitizePdfText(brief.tujuan).slice(0, 82),
+    marginX + 22,
+    y + 5
+  );
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  perihalLines.forEach((line: string, idx: number) => {
+    doc.text(line, marginX + 22, y + 10.2 + idx * 4.1);
+  });
+
+  y += metaHeight + 3.8;
+
+  // Hero Decision Banner
+  const hasScore = typeof brief.skorKepatuhan === 'number';
+  const scoreBoxW = hasScore ? 28 : 0;
+  const reasonMaxW = usableWidth - 10 - (hasScore ? scoreBoxW + 4 : 0);
+  const reasonWrapped = doc
+    .splitTextToSize(sanitizePdfText(brief.alasanKeputusanSingkat), reasonMaxW)
+    .slice(0, 2);
+  const bannerHeight = Math.max(19, 13 + reasonWrapped.length * 3.8);
+
+  doc.setFillColor(...decisionPalette.bg);
+  doc.setDrawColor(...decisionPalette.border);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(marginX, y, usableWidth, bannerHeight, 2, 2, 'FD');
+  // Left accent bar
+  doc.setFillColor(...decisionPalette.border);
+  doc.rect(marginX, y, 2.2, bannerHeight, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.8);
+  doc.setTextColor(...decisionPalette.text);
+  doc.text('REKOMENDASI KEPUTUSAN PIMPINAN', marginX + 5.5, y + 4.8);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.2);
+  doc.setTextColor(...decisionPalette.text);
+  doc.text(sanitizePdfText(brief.rekomendasiKeputusan), marginX + 5.5, y + 10.2);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.6);
+  doc.setTextColor(30, 41, 59);
+  reasonWrapped.forEach((line: string, idx: number) => {
+    doc.text(line, marginX + 5.5, y + 14.7 + idx * 3.7);
+  });
+
+  if (hasScore) {
+    const sx = pageWidth - marginX - scoreBoxW - 3;
+    const sy = y + 3;
+    const sh = bannerHeight - 6;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...decisionPalette.border);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(sx, sy, scoreBoxW, sh, 1.8, 1.8, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(...decisionPalette.text);
+    doc.text(`${brief.skorKepatuhan}%`, sx + scoreBoxW / 2, sy + sh / 2 + 0.5, {
+      align: 'center',
+    });
+    doc.setFontSize(6.1);
+    doc.setTextColor(71, 85, 105);
+    doc.text('SKOR KEPATUHAN', sx + scoreBoxW / 2, sy + sh / 2 + 4.6, {
+      align: 'center',
+    });
+  }
+
+  y += bannerHeight + 4.2;
+
+  // Helper section heading
+  const drawSectionLabel = (numTitle: string, x: number, topY: number, width: number) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    doc.setTextColor(15, 23, 42);
+    doc.text(numTitle, x, topY);
+    doc.setDrawColor(4, 120, 87);
+    doc.setLineWidth(0.45);
+    doc.line(x, topY + 1.3, x + width, topY + 1.3);
+    return topY + 5;
+  };
+
+  // I. Intisari Eksekutif
+  y = drawSectionLabel('I. INTISARI EKSEKUTIF', marginX, y, usableWidth);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(9.2);
+  doc.setTextColor(30, 41, 59);
+  const summaryLines = doc
+    .splitTextToSize(sanitizePdfText(brief.ringkasanEksekutif), usableWidth - 6)
+    .slice(0, 4);
+  const summaryBoxH = Math.max(15, summaryLines.length * 4.2 + 4.5);
+  doc.setFillColor(248, 250, 252);
+  doc.rect(marginX, y - 2.6, usableWidth, summaryBoxH, 'F');
+  doc.setFillColor(15, 23, 42);
+  doc.rect(marginX, y - 2.6, 1.3, summaryBoxH, 'F');
+  summaryLines.forEach((line: string, idx: number) => {
+    doc.text(line, marginX + 4, y + 1.1 + idx * 4.1);
+  });
+  y += summaryBoxH + 2.8;
+
+  // Two-column middle block: II. Temuan Utama | III. Matriks Risiko & Dampak
+  const colGap = 5;
+  const colW = (usableWidth - colGap) / 2;
+  const rightX = marginX + colW + colGap;
+
+  const leftTopY = drawSectionLabel('II. TEMUAN STRATEGIS UTAMA', marginX, y, colW);
+  const rightTopY = drawSectionLabel('III. MATRIKS RISIKO & DAMPAK', rightX, y, colW);
+
+  let ly = leftTopY;
+  const findings = brief.temuanUtama.slice(0, 4);
+  findings.forEach((item, idx) => {
+    const wrapped = doc
+      .splitTextToSize(sanitizePdfText(item), colW - 8)
+      .slice(0, 3);
+    doc.setFillColor(15, 23, 42);
+    doc.circle(marginX + 2.4, ly + 0.1, 2.2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.6);
+    doc.setTextColor(255, 255, 255);
+    doc.text(String(idx + 1), marginX + 2.4, ly + 0.9, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(30, 41, 59);
+    wrapped.forEach((line: string, li: number) => {
+      doc.text(line, marginX + 6.5, ly + 0.9 + li * 3.5);
+    });
+    ly += wrapped.length * 3.5 + 3.4;
+  });
+
+  let ry = rightTopY - 2;
+  const risks = brief.risikoDanDampak.slice(0, 3);
+  risks.forEach((risk) => {
+    const rPal = getBriefRiskPalette(risk.level);
+    const impactWrapped = doc
+      .splitTextToSize(sanitizePdfText(risk.impact), colW - 6)
+      .slice(0, 2);
+    const cardH = 7.4 + impactWrapped.length * 3.35;
+
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(rightX, ry, colW, cardH, 1.4, 1.4, 'FD');
+
+    // Risk badge
+    doc.setFillColor(...rPal.bg);
+    doc.roundedRect(rightX + 2, ry + 1.8, 15.5, 4.1, 0.9, 0.9, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.1);
+    doc.setTextColor(...rPal.text);
+    doc.text(risk.level, rightX + 9.75, ry + 4.6, { align: 'center' });
+
+    // Risk title
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(
+      sanitizePdfText(risk.title).slice(0, 38),
+      rightX + 19.5,
+      ry + 4.7
+    );
+
+    // Impact
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    doc.setTextColor(51, 65, 85);
+    impactWrapped.forEach((line: string, li: number) => {
+      doc.text(line, rightX + 2.5, ry + 8.6 + li * 3.3);
+    });
+    ry += cardH + 2.4;
+  });
+
+  y = Math.max(ly, ry) + 3.2;
+
+  // IV. Opsi Keputusan Pimpinan
+  if (y + 30 < contentBottomLimit) {
+    y = drawSectionLabel('IV. OPSI KEPUTUSAN PIMPINAN', marginX, y, usableWidth);
+    autoTable(doc, {
+      startY: y - 2,
+      head: [['Opsi Kebijakan', 'Implikasi Hukum / Operasional', 'Status']],
+      body: brief.opsiKeputusanPimpinan.slice(0, 2).map((opt) => [
+        sanitizePdfText(opt.opsi),
+        sanitizePdfText(opt.implikasi),
+        opt.direkomendasikan ? 'DIREKOMENDASIKAN' : 'ALTERNATIF',
+      ]),
+      margin: { left: marginX, right: marginX },
+      tableWidth: usableWidth,
+      theme: 'grid',
+      styles: {
+        font: 'helvetica',
+        fontSize: 7.5,
+        cellPadding: 2.1,
+        textColor: [30, 41, 59],
+        lineColor: [203, 213, 225],
+        lineWidth: 0.25,
+        valign: 'middle',
+      },
+      headStyles: {
+        fillColor: [15, 23, 42],
+        textColor: [255, 255, 255],
+        fontSize: 7.2,
+        fontStyle: 'bold',
+        halign: 'left',
+      },
+      columnStyles: {
+        0: { cellWidth: 62, fontStyle: 'bold' },
+        1: { cellWidth: 92 },
+        2: { cellWidth: 32, halign: 'center' },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index === 2) {
+          const isRec = String(data.cell.raw || '') === 'DIREKOMENDASIKAN';
+          data.cell.styles.fillColor = isRec ? [209, 250, 229] : [241, 245, 249];
+          data.cell.styles.textColor = isRec ? [6, 95, 70] : [71, 85, 105];
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 6.5;
+        }
+      },
+    });
+    const tableEndY = (doc as any).lastAutoTable?.finalY;
+    y = (typeof tableEndY === 'number' ? tableEndY : y + 22) + 5;
+  }
+
+  // V. Rencana Tindak Lanjut Segera
+  if (y + 28 < contentBottomLimit) {
+    y = drawSectionLabel('V. RENCANA TINDAK LANJUT SEGERA', marginX, y, usableWidth);
+    autoTable(doc, {
+      startY: y - 2,
+      head: [['No', 'Langkah Aksi Prioritas', 'Penanggung Jawab', 'Target Waktu']],
+      body: brief.rencanaTindakLanjut.slice(0, 3).map((act, idx) => [
+        String(idx + 1),
+        sanitizePdfText(act.step),
+        sanitizePdfText(act.owner),
+        sanitizePdfText(act.timeline),
+      ]),
+      margin: { left: marginX, right: marginX },
+      tableWidth: usableWidth,
+      theme: 'grid',
+      styles: {
+        font: 'helvetica',
+        fontSize: 7.4,
+        cellPadding: 2,
+        textColor: [30, 41, 59],
+        lineColor: [203, 213, 225],
+        lineWidth: 0.25,
+        valign: 'middle',
+      },
+      headStyles: {
+        fillColor: [15, 23, 42],
+        textColor: [255, 255, 255],
+        fontSize: 7.2,
+        fontStyle: 'bold',
+      },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center', fontStyle: 'bold' },
+        1: { cellWidth: 106 },
+        2: { cellWidth: 44 },
+        3: { cellWidth: 26, halign: 'center' },
+      },
+    });
+    const tableEndY = (doc as any).lastAutoTable?.finalY;
+    y = (typeof tableEndY === 'number' ? tableEndY : y + 24) + 3.5;
+  }
+
+  // Status Sitasi Bar
+  if (brief.catatanSitasiTerbaru && y + 10 < contentBottomLimit) {
+    const citLines = doc
+      .splitTextToSize(
+        `Status Dasar Hukum & Sitasi: ${sanitizePdfText(brief.catatanSitasiTerbaru)}`,
+        usableWidth - 6
+      )
+      .slice(0, 2);
+    const citH = 3.6 + citLines.length * 3.4;
+    doc.setFillColor(240, 253, 244);
+    doc.setDrawColor(167, 243, 208);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(marginX, y, usableWidth, citH, 1.4, 1.4, 'FD');
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.1);
+    doc.setTextColor(6, 78, 59);
+    citLines.forEach((line: string, idx: number) => {
+      doc.text(line, marginX + 3, y + 3.9 + idx * 3.3);
+    });
+  }
+
+  // Bottom Lembar Disposisi Singkat Pimpinan (strictly fixed on Page 1)
+  const dispH = 33;
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(marginX, disposisiTopY, usableWidth, dispH, 1.8, 1.8, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('LEMBAR DISPOSISI / ARAHAN SINGKAT PIMPINAN', marginX + 4, disposisiTopY + 5.2);
+
+  // Checkboxes
+  const opts = [
+    '[   ] Setujui Rekomendasi',
+    '[   ] Tunda & Lakukan Revisi',
+    '[   ] Jadwalkan Rapat Koordinasi',
+  ];
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.4);
+  doc.setTextColor(30, 41, 59);
+  opts.forEach((label, idx) => {
+    doc.text(label, marginX + 4 + idx * 45, disposisiTopY + 11.2);
+  });
+
+  // Note lines & signature slot
+  doc.setFontSize(7.2);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Catatan / Instruksi Khusus:', marginX + 4, disposisiTopY + 17.5);
+  doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.25);
+  doc.line(marginX + 4, disposisiTopY + 23, marginX + 126, disposisiTopY + 23);
+  doc.line(marginX + 4, disposisiTopY + 28.5, marginX + 126, disposisiTopY + 28.5);
+
+  doc.line(marginX + 132, disposisiTopY + 6, marginX + 132, disposisiTopY + dispH - 4);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.2);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Paraf / Tanda Tangan & Tanggal', marginX + 159, disposisiTopY + 10.5, {
+    align: 'center',
+  });
+  doc.setDrawColor(100, 116, 139);
+  doc.line(marginX + 138, disposisiTopY + 28.5, marginX + 180, disposisiTopY + 28.5);
+
+  // Single-page footer
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.25);
+  doc.line(marginX, footerLineY - 3, pageWidth - marginX, footerLineY - 3);
+  doc.setFont('times', 'italic');
+  doc.setFontSize(7.2);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    'ADHI LEXIA — Ringkasan Eksekutif Satu Halaman untuk Pimpinan Instansi & Kepala Daerah',
+    marginX,
+    footerLineY
+  );
+  doc.text('Halaman 1 dari 1', pageWidth - marginX, footerLineY, { align: 'right' });
+
+  doc.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
+}
+
+/**
+ * Ekspor Ringkasan Eksekutif khusus pimpinan instansi dan kepala daerah
+ * ke dokumen Microsoft Word (.docx) 1 halaman A4 yang rapi & dapat disunting.
+ */
+export async function exportExecutiveBriefToDocx(
+  brief: ExecutiveBriefData,
+  options: ExecutiveBriefExportOptions = {}
+): Promise<void> {
+  const baseFilename = options.filename || 'Ringkasan_Eksekutif_Pimpinan_1_Halaman.docx';
+  const targetFilename = baseFilename.endsWith('.docx') ? baseFilename : `${baseFilename}.docx`;
+  const logoAsset = await loadLogoAsset(options.logoUrl);
+  const decisionPalette = getBriefDecisionPalette(brief.rekomendasiKeputusan);
+
+  // Total usable width on A4 Portrait with 1.3cm left/right margin ≈ 10420 twips
+  const totalTwips = 10420;
+  const thinBorder = {
+    top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+    bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+    left: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+    right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+  };
+  const noBorder = {
+    top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+    bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+    left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+    right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+  };
+
+  const sectionHeading = (text: string) =>
+    new Paragraph({
+      spacing: { before: 120, after: 45 },
+      border: {
+        bottom: { style: BorderStyle.SINGLE, size: 10, color: '047857' },
+      },
+      children: [
+        new TextRun({
+          text,
+          bold: true,
+          font: 'Calibri',
+          size: 18,
+          color: '0F172A',
+        }),
+      ],
+    });
+
+  // 1. Dark institutional header table
+  const headerCells: TableCell[] = [];
+  if (logoAsset) {
+    headerCells.push(
+      new TableCell({
+        width: { size: 1100, type: WidthType.DXA },
+        shading: { fill: '0F172A' },
+        verticalAlign: VerticalAlign.CENTER,
+        borders: noBorder,
+        margins: { top: 80, bottom: 80, left: 100, right: 60 },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [
+              new ImageRun({
+                type: 'png',
+                data: logoAsset.bytes,
+                transformation: { width: 46, height: 46 },
+              }),
+            ],
+          }),
+        ],
+      })
+    );
+  }
+  headerCells.push(
+    new TableCell({
+      width: { size: logoAsset ? 6920 : 8020, type: WidthType.DXA },
+      shading: { fill: '0F172A' },
+      verticalAlign: VerticalAlign.CENTER,
+      borders: noBorder,
+      margins: { top: 100, bottom: 100, left: 140, right: 100 },
+      children: [
+        new Paragraph({
+          spacing: { after: 20 },
+          children: [
+            new TextRun({
+              text: 'ADHI LEXIA  |  NOTA KEPUTUSAN EKSEKUTIF (1 HALAMAN)',
+              bold: true,
+              font: 'Calibri',
+              size: 14,
+              color: 'A7F3D0',
+            }),
+          ],
+        }),
+        new Paragraph({
+          spacing: { after: 20 },
+          children: [
+            new TextRun({
+              text: 'RINGKASAN EKSEKUTIF PIMPINAN',
+              bold: true,
+              font: 'Times New Roman',
+              size: 28,
+              color: 'FFFFFF',
+            }),
+          ],
+        }),
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: 'Bahan Pengambilan Keputusan Kepala Daerah / Pimpinan Instansi',
+              font: 'Calibri',
+              size: 16,
+              color: 'CBD5E1',
+            }),
+          ],
+        }),
+      ],
+    }),
+    new TableCell({
+      width: { size: 2400, type: WidthType.DXA },
+      shading: { fill: '0F172A' },
+      verticalAlign: VerticalAlign.CENTER,
+      borders: noBorder,
+      margins: { top: 100, bottom: 100, left: 80, right: 140 },
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.RIGHT,
+          spacing: { after: 25 },
+          children: [
+            new TextRun({
+              text: brief.tanggalDokumen,
+              bold: true,
+              font: 'Calibri',
+              size: 15,
+              color: 'FEF3C7',
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.RIGHT,
+          spacing: { after: 20 },
+          children: [
+            new TextRun({
+              text: `Sumber: ${formatBriefModuleLabel(brief.sumberModul)}`,
+              font: 'Calibri',
+              size: 14,
+              color: 'CBD5E1',
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.RIGHT,
+          children: [
+            new TextRun({
+              text: 'Halaman 1 dari 1',
+              italics: true,
+              font: 'Calibri',
+              size: 14,
+              color: '94A3B8',
+            }),
+          ],
+        }),
+      ],
+    })
+  );
+
+  const elements: (Paragraph | Table)[] = [
+    new Table({
+      width: { size: totalTwips, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: [new TableRow({ children: headerCells })],
+    }),
+    new Paragraph({
+      spacing: { before: 0, after: 80 },
+      border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: '047857' } },
+      children: [],
+    }),
+    // Metadata table
+    new Table({
+      width: { size: totalTwips, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 1650, type: WidthType.DXA },
+              shading: { fill: 'F8FAFC' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 100, right: 80 },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: 'KEPADA', bold: true, font: 'Calibri', size: 15, color: '475569' })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 8770, type: WidthType.DXA },
+              shading: { fill: 'F8FAFC' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 100, right: 100 },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: brief.tujuan, bold: true, font: 'Calibri', size: 17, color: '0F172A' })],
+                }),
+              ],
+            }),
+          ],
+        }),
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 1650, type: WidthType.DXA },
+              shading: { fill: 'F8FAFC' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 100, right: 80 },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: 'PERIHAL', bold: true, font: 'Calibri', size: 15, color: '475569' })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 8770, type: WidthType.DXA },
+              shading: { fill: 'F8FAFC' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 100, right: 100 },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: brief.perihal, font: 'Calibri', size: 17, color: '0F172A' })],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
+    new Paragraph({ spacing: { after: 75 }, children: [] }),
+    // Hero Decision Banner
+    new Table({
+      width: { size: totalTwips, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: {
+                size: typeof brief.skorKepatuhan === 'number' ? 8420 : totalTwips,
+                type: WidthType.DXA,
+              },
+              shading: { fill: decisionPalette.docxBg },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 8, color: decisionPalette.docxBorder },
+                bottom: { style: BorderStyle.SINGLE, size: 8, color: decisionPalette.docxBorder },
+                left: { style: BorderStyle.SINGLE, size: 28, color: decisionPalette.docxBorder },
+                right: { style: BorderStyle.SINGLE, size: 8, color: decisionPalette.docxBorder },
+              },
+              margins: { top: 90, bottom: 90, left: 150, right: 130 },
+              children: [
+                new Paragraph({
+                  spacing: { after: 20 },
+                  children: [
+                    new TextRun({
+                      text: 'REKOMENDASI KEPUTUSAN PIMPINAN',
+                      bold: true,
+                      font: 'Calibri',
+                      size: 14,
+                      color: decisionPalette.docxText,
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  spacing: { after: 30 },
+                  children: [
+                    new TextRun({
+                      text: brief.rekomendasiKeputusan,
+                      bold: true,
+                      font: 'Calibri',
+                      size: 24,
+                      color: decisionPalette.docxText,
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: brief.alasanKeputusanSingkat,
+                      font: 'Calibri',
+                      size: 16,
+                      color: '1E293B',
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            ...(typeof brief.skorKepatuhan === 'number'
+              ? [
+                  new TableCell({
+                    width: { size: 2000, type: WidthType.DXA },
+                    shading: { fill: 'FFFFFF' },
+                    verticalAlign: VerticalAlign.CENTER,
+                    borders: {
+                      top: { style: BorderStyle.SINGLE, size: 8, color: decisionPalette.docxBorder },
+                      bottom: { style: BorderStyle.SINGLE, size: 8, color: decisionPalette.docxBorder },
+                      left: { style: BorderStyle.SINGLE, size: 4, color: decisionPalette.docxBorder },
+                      right: { style: BorderStyle.SINGLE, size: 8, color: decisionPalette.docxBorder },
+                    },
+                    margins: { top: 70, bottom: 70, left: 60, right: 60 },
+                    children: [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 15 },
+                        children: [
+                          new TextRun({
+                            text: `${brief.skorKepatuhan}%`,
+                            bold: true,
+                            font: 'Calibri',
+                            size: 30,
+                            color: decisionPalette.docxText,
+                          }),
+                        ],
+                      }),
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        children: [
+                          new TextRun({
+                            text: 'SKOR KEPATUHAN',
+                            bold: true,
+                            font: 'Calibri',
+                            size: 12,
+                            color: '475569',
+                          }),
+                        ],
+                      }),
+                    ],
+                  }),
+                ]
+              : []),
+          ],
+        }),
+      ],
+    }),
+    // I. Intisari Eksekutif
+    sectionHeading('I. INTISARI EKSEKUTIF'),
+    new Paragraph({
+      alignment: AlignmentType.JUSTIFIED,
+      spacing: { after: 80, line: 235 },
+      shading: { fill: 'F8FAFC' },
+      border: { left: { style: BorderStyle.SINGLE, size: 16, color: '0F172A' } },
+      indent: { left: 100, right: 80 },
+      children: [
+        new TextRun({
+          text: brief.ringkasanEksekutif,
+          font: 'Times New Roman',
+          size: 19,
+          color: '1E293B',
+        }),
+      ],
+    }),
+    // II. Temuan Utama
+    sectionHeading('II. TEMUAN STRATEGIS UTAMA'),
+    ...brief.temuanUtama.slice(0, 4).map(
+      (item, idx) =>
+        new Paragraph({
+          spacing: { after: 42, line: 220 },
+          indent: { left: 260, hanging: 220 },
+          children: [
+            new TextRun({
+              text: `${idx + 1}.\t`,
+              bold: true,
+              font: 'Calibri',
+              size: 17,
+              color: '047857',
+            }),
+            new TextRun({
+              text: item,
+              font: 'Calibri',
+              size: 17,
+              color: '1E293B',
+            }),
+          ],
+        })
+    ),
+    // III. Matriks Risiko & Dampak
+    sectionHeading('III. MATRIKS RISIKO & DAMPAK'),
+    new Table({
+      width: { size: totalTwips, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: [
+        new TableRow({
+          tableHeader: true,
+          children: [
+            new TableCell({
+              width: { size: 1450, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 70, right: 70 },
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Level', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+            new TableCell({
+              width: { size: 2850, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 85, right: 85 },
+              children: [new Paragraph({ children: [new TextRun({ text: 'Aspek Risiko', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+            new TableCell({
+              width: { size: 6120, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 85, right: 85 },
+              children: [new Paragraph({ children: [new TextRun({ text: 'Dampak bagi Instansi / Kepala Daerah', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+          ],
+        }),
+        ...brief.risikoDanDampak.slice(0, 3).map((risk) => {
+          const rp = getBriefRiskPalette(risk.level);
+          return new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: 1450, type: WidthType.DXA },
+                shading: { fill: rp.docxBg },
+                verticalAlign: VerticalAlign.CENTER,
+                borders: thinBorder,
+                margins: { top: 50, bottom: 50, left: 60, right: 60 },
+                children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: risk.level, bold: true, font: 'Calibri', size: 15, color: rp.docxText })] })],
+              }),
+              new TableCell({
+                width: { size: 2850, type: WidthType.DXA },
+                borders: thinBorder,
+                margins: { top: 50, bottom: 50, left: 85, right: 85 },
+                children: [new Paragraph({ children: [new TextRun({ text: risk.title, bold: true, font: 'Calibri', size: 16, color: '0F172A' })] })],
+              }),
+              new TableCell({
+                width: { size: 6120, type: WidthType.DXA },
+                borders: thinBorder,
+                margins: { top: 50, bottom: 50, left: 85, right: 85 },
+                children: [new Paragraph({ children: [new TextRun({ text: risk.impact, font: 'Calibri', size: 16, color: '334155' })] })],
+              }),
+            ],
+          });
+        }),
+      ],
+    }),
+    // IV. Opsi Keputusan Pimpinan
+    sectionHeading('IV. OPSI KEPUTUSAN PIMPINAN'),
+    new Table({
+      width: { size: totalTwips, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: [
+        new TableRow({
+          tableHeader: true,
+          children: [
+            new TableCell({
+              width: { size: 3320, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 85, right: 85 },
+              children: [new Paragraph({ children: [new TextRun({ text: 'Opsi Kebijakan', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+            new TableCell({
+              width: { size: 5150, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 85, right: 85 },
+              children: [new Paragraph({ children: [new TextRun({ text: 'Implikasi Hukum / Operasional', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+            new TableCell({
+              width: { size: 1950, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 60, right: 60 },
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Status', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+          ],
+        }),
+        ...brief.opsiKeputusanPimpinan.slice(0, 2).map((opt) =>
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: 3320, type: WidthType.DXA },
+                borders: thinBorder,
+                margins: { top: 50, bottom: 50, left: 85, right: 85 },
+                children: [new Paragraph({ children: [new TextRun({ text: opt.opsi, bold: true, font: 'Calibri', size: 16, color: '0F172A' })] })],
+              }),
+              new TableCell({
+                width: { size: 5150, type: WidthType.DXA },
+                borders: thinBorder,
+                margins: { top: 50, bottom: 50, left: 85, right: 85 },
+                children: [new Paragraph({ children: [new TextRun({ text: opt.implikasi, font: 'Calibri', size: 16, color: '334155' })] })],
+              }),
+              new TableCell({
+                width: { size: 1950, type: WidthType.DXA },
+                shading: { fill: opt.direkomendasikan ? 'D1FAE5' : 'F1F5F9' },
+                verticalAlign: VerticalAlign.CENTER,
+                borders: thinBorder,
+                margins: { top: 50, bottom: 50, left: 60, right: 60 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    children: [
+                      new TextRun({
+                        text: opt.direkomendasikan ? 'DIREKOMENDASIKAN' : 'ALTERNATIF',
+                        bold: true,
+                        font: 'Calibri',
+                        size: 13,
+                        color: opt.direkomendasikan ? '065F46' : '475569',
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          })
+        ),
+      ],
+    }),
+    // V. Rencana Tindak Lanjut Segera
+    sectionHeading('V. RENCANA TINDAK LANJUT SEGERA'),
+    new Table({
+      width: { size: totalTwips, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: [
+        new TableRow({
+          tableHeader: true,
+          children: [
+            new TableCell({
+              width: { size: 650, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 50, right: 50 },
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'No', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+            new TableCell({
+              width: { size: 5900, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 85, right: 85 },
+              children: [new Paragraph({ children: [new TextRun({ text: 'Langkah Aksi Prioritas', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+            new TableCell({
+              width: { size: 2420, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 85, right: 85 },
+              children: [new Paragraph({ children: [new TextRun({ text: 'Penanggung Jawab', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+            new TableCell({
+              width: { size: 1450, type: WidthType.DXA },
+              shading: { fill: '0F172A' },
+              borders: thinBorder,
+              margins: { top: 55, bottom: 55, left: 60, right: 60 },
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Target', bold: true, font: 'Calibri', size: 15, color: 'FFFFFF' })] })],
+            }),
+          ],
+        }),
+        ...brief.rencanaTindakLanjut.slice(0, 3).map((act, idx) =>
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: 650, type: WidthType.DXA },
+                borders: thinBorder,
+                verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 45, bottom: 45, left: 40, right: 40 },
+                children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(idx + 1), bold: true, font: 'Calibri', size: 16, color: '0F172A' })] })],
+              }),
+              new TableCell({
+                width: { size: 5900, type: WidthType.DXA },
+                borders: thinBorder,
+                margins: { top: 45, bottom: 45, left: 85, right: 85 },
+                children: [new Paragraph({ children: [new TextRun({ text: act.step, font: 'Calibri', size: 16, color: '1E293B' })] })],
+              }),
+              new TableCell({
+                width: { size: 2420, type: WidthType.DXA },
+                borders: thinBorder,
+                margins: { top: 45, bottom: 45, left: 85, right: 85 },
+                children: [new Paragraph({ children: [new TextRun({ text: act.owner, font: 'Calibri', size: 15, color: '334155' })] })],
+              }),
+              new TableCell({
+                width: { size: 1450, type: WidthType.DXA },
+                borders: thinBorder,
+                verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 45, bottom: 45, left: 60, right: 60 },
+                children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: act.timeline, bold: true, font: 'Calibri', size: 15, color: '0F172A' })] })],
+              }),
+            ],
+          })
+        ),
+      ],
+    }),
+    new Paragraph({
+      spacing: { before: 85, after: 80 },
+      shading: { fill: 'F0FDF4' },
+      border: {
+        top: { style: BorderStyle.SINGLE, size: 4, color: 'A7F3D0' },
+        bottom: { style: BorderStyle.SINGLE, size: 4, color: 'A7F3D0' },
+        left: { style: BorderStyle.SINGLE, size: 4, color: 'A7F3D0' },
+        right: { style: BorderStyle.SINGLE, size: 4, color: 'A7F3D0' },
+      },
+      indent: { left: 80, right: 80 },
+      children: [
+        new TextRun({
+          text: 'Status Dasar Hukum & Sitasi: ',
+          bold: true,
+          italics: true,
+          font: 'Calibri',
+          size: 15,
+          color: '064E3B',
+        }),
+        new TextRun({
+          text: brief.catatanSitasiTerbaru,
+          italics: true,
+          font: 'Calibri',
+          size: 15,
+          color: '064E3B',
+        }),
+      ],
+    }),
+    // Lembar Disposisi Pimpinan
+    new Table({
+      width: { size: totalTwips, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            new TableCell({
+              width: { size: 7320, type: WidthType.DXA },
+              shading: { fill: 'F8FAFC' },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 8, color: '0F172A' },
+                bottom: { style: BorderStyle.SINGLE, size: 8, color: '0F172A' },
+                left: { style: BorderStyle.SINGLE, size: 8, color: '0F172A' },
+                right: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
+              },
+              margins: { top: 80, bottom: 80, left: 110, right: 110 },
+              children: [
+                new Paragraph({
+                  spacing: { after: 45 },
+                  children: [
+                    new TextRun({
+                      text: 'LEMBAR DISPOSISI / ARAHAN SINGKAT PIMPINAN',
+                      bold: true,
+                      font: 'Calibri',
+                      size: 16,
+                      color: '0F172A',
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  spacing: { after: 65 },
+                  children: [
+                    new TextRun({
+                      text: '[   ] Setujui Rekomendasi      [   ] Tunda & Revisi      [   ] Rapat Koordinasi',
+                      font: 'Calibri',
+                      size: 15,
+                      color: '1E293B',
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  spacing: { after: 40 },
+                  children: [
+                    new TextRun({
+                      text: 'Catatan / Instruksi Khusus:',
+                      font: 'Calibri',
+                      size: 15,
+                      color: '475569',
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  spacing: { after: 140 },
+                  border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' } },
+                  children: [new TextRun({ text: ' ' })],
+                }),
+                new Paragraph({
+                  border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' } },
+                  children: [new TextRun({ text: ' ' })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 3100, type: WidthType.DXA },
+              shading: { fill: 'F8FAFC' },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 8, color: '0F172A' },
+                bottom: { style: BorderStyle.SINGLE, size: 8, color: '0F172A' },
+                left: { style: BorderStyle.SINGLE, size: 4, color: '94A3B8' },
+                right: { style: BorderStyle.SINGLE, size: 8, color: '0F172A' },
+              },
+              margins: { top: 80, bottom: 80, left: 100, right: 100 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { after: 480 },
+                  children: [
+                    new TextRun({
+                      text: 'Paraf / Tanda Tangan & Tanggal',
+                      bold: true,
+                      font: 'Calibri',
+                      size: 15,
+                      color: '0F172A',
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '64748B' } },
+                  children: [new TextRun({ text: ' ' })],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
+  ];
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            size: {
+              width: 11906, // A4 width
+              height: 16838, // A4 height
+            },
+            margin: {
+              top: 520,
+              bottom: 480,
+              left: 740,
+              right: 740,
+            },
+          },
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' } },
+                spacing: { before: 40 },
+                children: [
+                  new TextRun({
+                    text: 'ADHI LEXIA — Ringkasan Eksekutif Satu Halaman untuk Pimpinan Instansi & Kepala Daerah  •  Halaman 1 dari 1',
+                    italics: true,
+                    font: 'Times New Roman',
+                    size: 14,
+                    color: '64748B',
+                  }),
+                ],
+              }),
+            ],
+          }),
+        },
+        children: elements,
+      },
+    ],
+  });
+
+  const blob = await Packer.toBlob(doc);
+  await triggerBrowserDownload(blob, targetFilename);
+}
+
+

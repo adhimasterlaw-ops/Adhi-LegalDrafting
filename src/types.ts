@@ -84,7 +84,8 @@ export type AppNavSection =
   | 'analyzer'
   | 'legal-opinion'
   | 'telaahan-staf'
-  | 'pustaka-regulasi';
+  | 'pustaka-regulasi'
+  | 'consultation-room';
 
 export type AnalyzerLegalProductType = 'Perda' | 'Perkada' | 'SK';
 
@@ -179,6 +180,75 @@ export interface AnalyzeStreamRequest {
   userInstruction: string;
 }
 
+export type CitationComparisonStatus =
+  | 'Berlaku'
+  | 'Diubah Sebagian'
+  | 'Dicabut'
+  | 'Perlu Verifikasi';
+
+export type CitationHierarchyTier =
+  | 'UUD 1945'
+  | 'TAP MPR'
+  | 'UU / Perppu'
+  | 'PP'
+  | 'Perpres'
+  | 'Permen / Lembaga'
+  | 'Perda / Perkada / Daerah';
+
+export type VerticalSyncAlignment =
+  | 'Selaras'
+  | 'Perlu Pemutakhiran'
+  | 'Konflik Norma';
+
+export type VerticalSyncOverallStatus =
+  | 'SINKRON PENUH'
+  | 'PERLU HARMONISASI'
+  | 'RISIKO KONFLIK VERTIKAL';
+
+export interface MissingMandatoryRegulation {
+  regulasi: string;
+  tingkatHierarki: CitationHierarchyTier;
+  alasanWajib: string;
+  tautanResmi?: string;
+}
+
+export interface CitationComparisonRow {
+  sitasiDalamDraf: string;
+  lokasiDalamDraf: string;
+  tingkatHierarki?: CitationHierarchyTier;
+  kesesuaianVertikal?: VerticalSyncAlignment;
+  statusKeberlakuan: CitationComparisonStatus;
+  regulasiPusatTerbaru: string;
+  ringkasanPerubahan: string;
+  rekomendasiPenyesuaian: string;
+  tautanResmi?: string;
+}
+
+export interface CitationComparisonRequest {
+  draftFileName: string;
+  legalProductType: AnalyzerLegalProductType;
+  draftText: string;
+  reportMarkdown?: string;
+}
+
+export interface CitationComparisonResponse {
+  success: boolean;
+  ringkasanUmum: string;
+  totalSitasi: number;
+  perluPembaruan: number;
+  skorSinkronisasiVertikal?: number;
+  statusSinkronisasiVertikal?: VerticalSyncOverallStatus;
+  regulasiWajibHilang?: MissingMandatoryRegulation[];
+  rows: CitationComparisonRow[];
+  groundedSources: GroundedSourceItem[];
+  groundingMode: 'google-search' | 'quota-fallback';
+  groundingNotice?: string;
+  model: string;
+  checkedAt: string;
+}
+
+export type LegalOpinionMethod = 'FIRAC' | 'CIRAC' | 'IRAC';
+
 export type LegalOpinionStageId = 'facts' | 'issues' | 'analysis' | 'conclusion';
 
 export type LegalOpinionStageStatus = 'pending' | 'active' | 'completed' | 'error';
@@ -218,6 +288,7 @@ export interface LegalOpinionChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
+  method?: LegalOpinionMethod;
   attachments?: Array<{
     name: string;
     size: number;
@@ -246,6 +317,7 @@ export interface LegalOpinionStreamRequest {
   }>;
   currentOpinionMarkdown?: string;
   useWebGrounding?: boolean;
+  method?: LegalOpinionMethod;
 }
 
 export interface TelaahanStafConfig {
@@ -343,5 +415,123 @@ export interface PustakaBridgePayload {
   regulation: PustakaRegulationItem;
   formattedFileName: string;
   formattedText: string;
+}
+
+export interface LegalConsultationChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  followUpSuggestions?: string[];
+  timestamp: string;
+  attachments?: Array<{
+    name: string;
+    size: number;
+    type: string;
+    isImage: boolean;
+    previewUrl?: string;
+  }>;
+  isStreaming?: boolean;
+  modelUsed?: string;
+  groundedSources?: GroundedSourceItem[];
+  groundingMode?: 'google-search' | 'quota-fallback' | 'closed-mode';
+  groundingNotice?: string;
+}
+
+export interface LegalConsultationStreamRequest {
+  query: string;
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  attachments: Array<{
+    name: string;
+    type: string;
+    isImage: boolean;
+    extractedText?: string;
+    base64Data?: string;
+  }>;
+  useWebGrounding?: boolean;
+}
+
+export interface ConsultationBridgePayload {
+  nonce: number;
+  target: 'legal-opinion' | 'telaahan-staf';
+  referenceFileName: string;
+  transcriptText: string;
+  promptText: string;
+}
+
+export interface LegalConsultationSession {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  isPinned?: boolean;
+  messages: LegalConsultationChatMessage[];
+}
+
+export type ExecutiveBriefModuleType =
+  | 'draft_analyzer'
+  | 'legal_opinion'
+  | 'telaahan_staf';
+
+export type ExecutiveBriefDecisionStatus =
+  | 'DITUNDA UNTUK PENYEMPURNAAN'
+  | 'SETUJUI DENGAN CATATAN REVISI'
+  | 'LAYAK DITETAPKAN'
+  | 'PERLU KAJIAN LANJUTAN';
+
+export type ExecutiveBriefRiskLevel = 'KRITIS' | 'SEDANG' | 'MINOR' | 'AMAN';
+
+export interface ExecutiveBriefRiskItem {
+  level: ExecutiveBriefRiskLevel;
+  title: string;
+  impact: string;
+}
+
+export interface ExecutiveBriefDecisionOption {
+  opsi: string;
+  implikasi: string;
+  direkomendasikan: boolean;
+}
+
+export interface ExecutiveBriefActionItem {
+  step: string;
+  owner: string;
+  timeline: string;
+}
+
+export interface ExecutiveBriefCitationSummary {
+  totalSitasi: number;
+  perluPembaruan: number;
+  dicabut: number;
+  diubah: number;
+  ringkasanUmum?: string;
+}
+
+export interface ExecutiveBriefData {
+  perihal: string;
+  tujuan: string;
+  klasifikasi: string;
+  rekomendasiKeputusan: ExecutiveBriefDecisionStatus;
+  alasanKeputusanSingkat: string;
+  ringkasanEksekutif: string;
+  skorKepatuhan?: number | null;
+  temuanUtama: string[];
+  risikoDanDampak: ExecutiveBriefRiskItem[];
+  opsiKeputusanPimpinan: ExecutiveBriefDecisionOption[];
+  rencanaTindakLanjut: ExecutiveBriefActionItem[];
+  catatanSitasiTerbaru: string;
+  tanggalDokumen: string;
+  sumberModul: ExecutiveBriefModuleType;
+  sourceMode: 'ai-synthesized' | 'local-extracted';
+  sourceNotice?: string;
+  model?: string;
+}
+
+export interface ExecutiveBriefRequest {
+  moduleType: ExecutiveBriefModuleType;
+  documentMarkdown: string;
+  contextLabel?: string;
+  recipientTitle?: string;
+  scorecardScore?: number | null;
+  citationSummary?: ExecutiveBriefCitationSummary | null;
 }
 

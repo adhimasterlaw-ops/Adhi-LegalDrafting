@@ -20,6 +20,7 @@ import {
   AnalyzerStageId,
   AnalyzerStageItem,
   AnalyzerUploadedFile,
+  ExecutiveBriefCitationSummary,
   PustakaBridgePayload,
 } from '../../types';
 import {
@@ -41,6 +42,7 @@ import {
 } from '../../data/sampleAnalyzerDraft';
 import { AnalyzerProgressTracker } from './AnalyzerProgressTracker';
 import { AnalyzerDocumentEditor } from './AnalyzerDocumentEditor';
+import { CitationComparisonPanel } from './CitationComparisonPanel';
 
 const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt'];
 
@@ -98,6 +100,9 @@ export const LegislativeDraftAnalyzer: React.FC<LegislativeDraftAnalyzerProps> =
     stageId: AnalyzerStageId;
     nonce: number;
   } | null>(null);
+  const [citationAutoNonce, setCitationAutoNonce] = useState<number>(0);
+  const [citationSummary, setCitationSummary] =
+    useState<ExecutiveBriefCitationSummary | null>(null);
 
   const mainInputRef = useRef<HTMLInputElement>(null);
   const refInputRef = useRef<HTMLInputElement>(null);
@@ -487,6 +492,7 @@ export const LegislativeDraftAnalyzer: React.FC<LegislativeDraftAnalyzerProps> =
             currentModel = model;
             setLastModelUsed(model);
             syncFromStreamBuffer(true);
+            setCitationAutoNonce((n) => n + 1);
             setInfoNotice(
               parsedDoc.hasLampiran
                 ? `Analisis streaming 7 tahap selesai (termasuk Tahap 6 Analisa Lampiran ~${parsedDoc.estimatedLampiranPages} hal.).`
@@ -566,6 +572,24 @@ export const LegislativeDraftAnalyzer: React.FC<LegislativeDraftAnalyzerProps> =
   const handleResetToAi = () => {
     setEditableMarkdown(originalAiMarkdown);
     setIsDirty(false);
+  };
+
+  const handleInsertCitationMatrix = (sectionMarkdown: string) => {
+    const markerHeading = '## PERBANDINGAN SITASI REGULASI SEKTORAL PUSAT TERBARU';
+    const current = editableMarkdown.trim();
+    if (!current) {
+      handleMarkdownChange(sectionMarkdown);
+      return;
+    }
+
+    const existingIdx = current.indexOf(markerHeading);
+    if (existingIdx !== -1) {
+      const before = current.slice(0, existingIdx).trimEnd();
+      handleMarkdownChange(`${before}\n\n---\n\n${sectionMarkdown}`);
+      return;
+    }
+
+    handleMarkdownChange(`${current}\n\n---\n\n${sectionMarkdown}`);
   };
 
   const cardSurface = isLight
@@ -1222,7 +1246,7 @@ export const LegislativeDraftAnalyzer: React.FC<LegislativeDraftAnalyzerProps> =
         )}
 
         {/* RIGHT PANEL: Rich Document Viewer & Editor */}
-        <div className={isFullscreen ? '' : 'lg:col-span-7'}>
+        <div className={isFullscreen ? 'min-w-0' : 'lg:col-span-7 min-w-0'}>
           <AnalyzerDocumentEditor
             markdown={editableMarkdown}
             originalAiMarkdown={originalAiMarkdown}
@@ -1235,9 +1259,22 @@ export const LegislativeDraftAnalyzer: React.FC<LegislativeDraftAnalyzerProps> =
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
             jumpRequest={jumpRequest}
+            citationSummary={citationSummary}
           />
         </div>
       </div>
+
+      {/* Automatic Citation Comparison Panel below Legislative Draft Analyzer */}
+      <CitationComparisonPanel
+        draftText={draftFile?.extractedText || ''}
+        draftFileName={draftFile?.name || 'Draf_Regulasi'}
+        legalProductType={legalProductType}
+        reportMarkdown={editableMarkdown}
+        isAnalyzing={isAnalyzing}
+        autoTriggerNonce={citationAutoNonce}
+        onInsertToReport={handleInsertCitationMatrix}
+        onSummaryChange={setCitationSummary}
+      />
     </div>
   );
 };

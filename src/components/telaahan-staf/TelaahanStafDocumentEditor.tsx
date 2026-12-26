@@ -26,12 +26,18 @@ import {
   AlertTriangle,
   Lock,
   Scissors,
+  Sparkles,
+  FileType,
+  Braces,
 } from 'lucide-react';
+import { ExecutiveBriefModal } from '../ExecutiveBriefModal';
 import { useAppTheme } from '../../context/ThemeContext';
 import { GroundedSourceItem } from '../../types';
 import {
   exportTelaahanStafToDocx,
   exportTelaahanStafToPdf,
+  exportToPlainText,
+  exportToStructuredJson,
 } from '../../utils/documentExporter';
 import {
   countTelaahanStafCitations,
@@ -189,7 +195,8 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
   const { theme, isLight } = useAppTheme();
   const [viewMode, setViewMode] = useState<EditorViewMode>('preview');
   const [fontFamily, setFontFamily] = useState<DocFontFamily>('arial');
-  const [isExporting, setIsExporting] = useState<'docx' | 'pdf' | null>(null);
+  const [isExporting, setIsExporting] = useState<'docx' | 'pdf' | 'txt' | 'json' | null>(null);
+  const [isBriefModalOpen, setIsBriefModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -221,7 +228,7 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
     }
   }, [markdown, isStreaming, viewMode]);
 
-  const buildSafeFilename = (ext: 'docx' | 'pdf') => {
+  const buildSafeFilename = (ext: 'docx' | 'pdf' | 'txt' | 'json') => {
     const subj = extractTelaahanStafSubject(markdown)
       .replace(/[^a-zA-Z0-9-_]+/g, '_')
       .replace(/^_+|_+$/g, '')
@@ -275,6 +282,64 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
     }
   };
 
+  const handleExportTxt = async () => {
+    if (!hasContent) return;
+    setIsExporting('txt');
+    try {
+      await exportToPlainText(markdown, {
+        filename: buildSafeFilename('txt'),
+        documentCategory: 'telaahan_staf',
+        headerTitle: 'TELAAHAN STAF',
+        headerSubtitle: 'NASKAH DINAS RESMI • SISTEMATIKA 6 POIN BAKU',
+        headerBasis: 'Permendagri No. 1 Tahun 2023 & Perbup Badung No. 71 Tahun 2024',
+      });
+      setToast({
+        type: 'success',
+        message: 'Naskah Plain Text (.txt) Telaahan Staf berhasil diunduh.',
+      });
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Gagal mengekspor Telaahan Staf ke Plain Text (.txt).',
+      });
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleExportJson = async () => {
+    if (!hasContent) return;
+    setIsExporting('json');
+    try {
+      await exportToStructuredJson(markdown, {
+        filename: buildSafeFilename('json'),
+        title: `Telaahan Staf — ${extractTelaahanStafSubject(markdown) || 'ADHI LEXIA'}`,
+        documentCategory: 'telaahan_staf',
+        subType: fontFamily,
+        theme,
+        groundedSources,
+        metadata: {
+          fontFamily,
+          groundingMode: groundingMode || 'default',
+          analysisWordCount,
+          citationCount,
+          placeholderCount,
+        },
+      });
+      setToast({
+        type: 'success',
+        message: 'Data Structured JSON (.json) Telaahan Staf berhasil diunduh.',
+      });
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Gagal mengekspor Telaahan Staf ke Structured JSON (.json).',
+      });
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
   const handleCopy = async () => {
     if (!hasContent) return;
     try {
@@ -314,64 +379,39 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
 
   const markdownComponents: Components = {
     h2: ({ children }) => (
-      <h2
-        className={`text-[13px] sm:text-sm font-bold mt-5 mb-2 ${
-          isLight ? 'text-slate-900' : 'text-slate-50'
-        }`}
-      >
+      <h2 className="text-[13px] sm:text-sm font-bold mt-5 mb-2 text-[#090D16]">
         {children}
       </h2>
     ),
     h3: ({ children }) => (
-      <h3
-        className={`text-xs sm:text-[13px] font-bold mt-3.5 mb-1.5 ${
-          isLight ? 'text-slate-800' : 'text-slate-100'
-        }`}
-      >
+      <h3 className="text-xs sm:text-[13px] font-bold mt-3.5 mb-1.5 text-[#090D16]">
         {children}
       </h3>
     ),
     p: ({ children }) => (
-      <p
-        className={`text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify ${
-          isLight ? 'text-slate-900' : 'text-slate-200'
-        }`}
-      >
+      <p className="text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify text-[#0F172A] opacity-100">
         {children}
       </p>
     ),
     ul: ({ children }) => (
-      <ul
-        className={`list-disc pl-5 space-y-1 text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify ${
-          isLight ? 'text-slate-900' : 'text-slate-200'
-        }`}
-      >
+      <ul className="list-disc pl-5 space-y-1 text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify text-[#0F172A] opacity-100">
         {children}
       </ul>
     ),
     ol: ({ children }) => (
-      <ol
-        className={`list-decimal pl-5 space-y-1.5 text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify ${
-          isLight ? 'text-slate-900' : 'text-slate-200'
-        }`}
-      >
+      <ol className="list-decimal pl-5 space-y-1.5 text-xs sm:text-[13px] leading-relaxed mb-2.5 text-justify text-[#0F172A] opacity-100">
         {children}
       </ol>
+    ),
+    strong: ({ children }) => (
+      <strong className="font-bold text-[#090D16]">{children}</strong>
     ),
     blockquote: ({ children }) => (
       <div
         role="alert"
-        className={`rounded-xl border px-3.5 py-2.5 my-3 text-xs flex items-start gap-2 ${
-          isLight
-            ? 'bg-amber-50 border-amber-300 text-amber-950'
-            : 'bg-amber-950/40 border-amber-500/40 text-amber-100'
-        }`}
+        className="rounded-xl border px-3.5 py-2.5 my-3 text-xs flex items-start gap-2 bg-amber-50 border-amber-300 text-[#0F172A]"
       >
-        <AlertTriangle
-          className={`w-4 h-4 mt-0.5 shrink-0 ${
-            isLight ? 'text-amber-600' : 'text-amber-300'
-          }`}
-        />
+        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" />
         <div className="leading-relaxed [&_p]:mb-0 [&_p]:text-left [&_p]:text-inherit">
           {children}
         </div>
@@ -385,11 +425,7 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
       if (isPlaceholder || isVerify) {
         return (
           <span
-            className={`inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-semibold font-sans border align-baseline ${
-              isLight
-                ? 'bg-amber-50 text-amber-900 border-amber-300'
-                : 'bg-amber-950/60 text-amber-300 border-amber-500/40'
-            }`}
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-semibold font-sans border align-baseline bg-amber-50 text-amber-950 border-amber-300"
             title={isPlaceholder ? 'Data perlu dilengkapi sebelum dicetak' : undefined}
           >
             {txt}
@@ -398,56 +434,40 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
       }
       if (isCitation) {
         return (
-          <span
-            className={`inline px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-medium font-sans border ${
-              isLight
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : theme === 'amber-crimson'
-                ? 'bg-rose-950/50 text-amber-200 border-rose-500/35'
-                : 'bg-slate-800 text-cyan-300 border-slate-600/80'
-            }`}
-          >
+          <span className="inline px-1.5 py-0.5 mx-0.5 rounded text-[10px] font-semibold font-sans border bg-emerald-50 text-[#065F46] border-emerald-300">
             {txt}
           </span>
         );
       }
       return (
-        <code
-          className={`px-1 py-0.5 rounded text-[11px] font-mono ${
-            isLight ? 'bg-slate-100 text-slate-800' : 'bg-slate-800 text-amber-200'
-          }`}
-        >
+        <code className="px-1 py-0.5 rounded text-[11px] font-mono bg-slate-100 text-[#0F172A] border border-slate-200">
           {children}
         </code>
       );
     },
     table: ({ children }) => (
-      <div className="my-3 overflow-x-auto rounded-lg border border-slate-300/60">
-        <table className="w-full border-collapse text-[11px] sm:text-xs">{children}</table>
+      <div className="legal-table-scroll-wrapper my-3 block w-full overflow-x-auto rounded-lg border border-slate-300 bg-white">
+        <table className="w-full table-auto border-collapse text-[13px]">{children}</table>
       </div>
     ),
     thead: ({ children }) => (
       <thead
         className={
-          isLight
-            ? 'bg-slate-900 text-white'
-            : theme === 'amber-crimson'
-            ? 'bg-[#281522] text-amber-200'
-            : 'bg-slate-950 text-slate-100'
+          theme === 'amber-crimson'
+            ? 'bg-[#4c0519] text-white'
+            : 'bg-[#0F172A] text-white'
         }
       >
         {children}
       </thead>
     ),
     th: ({ children }) => (
-      <th className="px-2.5 py-2 text-left font-bold border border-slate-600/40">{children}</th>
+      <th className="px-[10px] py-[8px] text-[13px] text-left font-bold border border-slate-700 text-white break-words whitespace-normal">
+        {children}
+      </th>
     ),
     td: ({ children }) => (
-      <td
-        className={`px-2.5 py-2 border border-slate-400/30 align-top leading-relaxed ${
-          isLight ? 'text-slate-900' : 'text-slate-200'
-        }`}
-      >
+      <td className="px-[10px] py-[8px] text-[13px] border border-slate-300 align-top leading-relaxed bg-white text-[#0F172A] break-words whitespace-normal">
         {children}
       </td>
     ),
@@ -674,9 +694,24 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
 
           <button
             type="button"
+            onClick={() => setIsBriefModalOpen(true)}
+            disabled={!hasContent || isStreaming}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
+              isLight
+                ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-300'
+                : 'bg-indigo-950/70 hover:bg-indigo-900 text-indigo-200 border-indigo-500/50'
+            }`}
+            title="Ekspor Ringkasan Eksekutif 1 halaman khusus pimpinan instansi dan kepala daerah"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Ringkasan 1 Hal.</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportPdf}
             disabled={!hasContent || isExporting !== null}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
               isLight
                 ? 'bg-red-50 hover:bg-red-100 text-red-800 border-red-300'
                 : 'bg-rose-950/70 hover:bg-rose-900 text-rose-200 border-rose-600/50'
@@ -689,6 +724,44 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
               <FileDown className="w-3.5 h-3.5" />
             )}
             <span>Export PDF (.pdf)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportTxt}
+            disabled={!hasContent || isExporting !== null}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
+              isLight
+                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                : 'bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border-emerald-600/50'
+            }`}
+            title="Export Plain Text (.txt)"
+          >
+            {isExporting === 'txt' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <FileType className="w-3.5 h-3.5" />
+            )}
+            <span>.TXT</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportJson}
+            disabled={!hasContent || isExporting !== null}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
+              isLight
+                ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                : 'bg-amber-950/70 hover:bg-amber-900 text-amber-200 border-amber-600/50'
+            }`}
+            title="Export Structured JSON (.json)"
+          >
+            {isExporting === 'json' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Braces className="w-3.5 h-3.5" />
+            )}
+            <span>.JSON</span>
           </button>
 
           <button
@@ -783,7 +856,7 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
 
       {/* Content Area */}
       <div
-        className={`flex-1 min-h-0 ${
+        className={`flex-1 min-h-0 min-w-0 ${
           viewMode === 'split'
             ? 'grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-slate-300/40'
             : 'flex flex-col'
@@ -795,20 +868,14 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
             value={markdown}
             onChange={(e) => onMarkdownChange(e.target.value)}
             placeholder="Naskah resmi TELAAHAN STAF akan muncul otomatis saat Anda mengirim arahan di panel kiri, atau ketik/sunting langsung di sini..."
-            className={`w-full flex-1 p-4 font-mono text-xs leading-relaxed outline-none resize-none overflow-y-auto ${
-              isLight
-                ? 'bg-slate-50 text-slate-900 placeholder:text-slate-400'
-                : theme === 'amber-crimson'
-                ? 'bg-[#0D101B] text-slate-100 placeholder:text-slate-600'
-                : 'bg-slate-950 text-slate-100 placeholder:text-slate-600'
-            }`}
+            className="w-full min-w-0 flex-1 p-4 font-mono text-xs leading-relaxed outline-none resize-none overflow-y-auto bg-white text-[#0F172A] placeholder:text-slate-400"
           />
         )}
 
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div
             ref={previewRef}
-            className={`flex-1 overflow-y-auto p-4 sm:p-6 ${
+            className={`flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 ${
               isLight
                 ? 'bg-slate-100/80'
                 : theme === 'amber-crimson'
@@ -816,16 +883,10 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                 : 'bg-slate-950/60'
             }`}
           >
-            {/* Official Paper Sheet */}
+            {/* Always-White Official Paper Sheet */}
             <div
               style={paperFontStyle}
-              className={`max-w-3xl mx-auto rounded-xl border shadow-lg px-6 sm:px-11 py-7 sm:py-9 transition-colors ${
-                isLight
-                  ? 'bg-white border-slate-300 shadow-slate-200/90'
-                  : theme === 'amber-crimson'
-                  ? 'bg-[#141826] border-[#3B2836]'
-                  : 'bg-slate-900 border-slate-800'
-              }`}
+              className="max-w-3xl mx-auto min-w-0 rounded-xl border border-slate-300 bg-white text-[#0F172A] shadow-lg px-6 sm:px-11 py-7 sm:py-9 transition-colors"
             >
               {/* Kop Ringkas & Judul TELAAHAN STAF */}
               <div className="text-center mb-5">
@@ -835,11 +896,7 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                   referrerPolicy="no-referrer"
                   className="w-[2.2cm] h-[2.2cm] mx-auto mb-2 object-contain"
                 />
-                <h1
-                  className={`text-base sm:text-lg font-bold tracking-wider uppercase ${
-                    isLight ? 'text-slate-900' : 'text-slate-50'
-                  }`}
-                >
+                <h1 className="text-base sm:text-lg font-bold tracking-wider uppercase text-[#090D16]">
                   TELAAHAN STAF
                 </h1>
               </div>
@@ -848,42 +905,22 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                 <article>
                   {/* Blok Identitas Naskah (Tabel Tanpa Garis, rata titik dua) */}
                   {sections.identityRows.length > 0 && (
-                    <div
-                      className={`pb-3.5 mb-4 border-b-2 ${
-                        isLight
-                          ? 'border-slate-900'
-                          : theme === 'amber-crimson'
-                          ? 'border-rose-500/60'
-                          : 'border-slate-500'
-                      }`}
-                    >
+                    <div className="pb-3.5 mb-4 border-b-2 border-slate-900">
                       <table className="w-full border-collapse text-xs sm:text-[13px]">
                         <tbody>
                           {sections.identityRows.map((row, idx) => (
                             <tr key={`id-${idx}`}>
-                              <td
-                                className={`py-0.5 pr-2 font-bold align-top w-[122px] sm:w-[138px] ${
-                                  isLight ? 'text-slate-900' : 'text-slate-100'
-                                }`}
-                              >
+                              <td className="py-0.5 pr-2 font-bold align-top w-[122px] sm:w-[138px] text-[#090D16]">
                                 {row.label}
                               </td>
-                              <td
-                                className={`py-0.5 px-1.5 font-bold align-top w-4 text-center ${
-                                  isLight ? 'text-slate-900' : 'text-slate-100'
-                                }`}
-                              >
+                              <td className="py-0.5 px-1.5 font-bold align-top w-4 text-center text-[#090D16]">
                                 :
                               </td>
                               <td
                                 className={`py-0.5 pl-1 align-top text-justify ${
                                   row.value === '[...]'
-                                    ? isLight
-                                      ? 'text-amber-800 font-semibold'
-                                      : 'text-amber-300 font-semibold'
-                                    : isLight
-                                    ? 'text-slate-900'
-                                    : 'text-slate-200'
+                                    ? 'text-[#92400E] font-semibold'
+                                    : 'text-[#0F172A]'
                                 }`}
                               >
                                 {row.value}
@@ -901,15 +938,7 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                   </ReactMarkdown>
 
                   {isStreaming && (
-                    <span
-                      className={`inline-block w-2 h-4 ml-1 align-middle animate-pulse ${
-                        isLight
-                          ? 'bg-emerald-700'
-                          : theme === 'amber-crimson'
-                          ? 'bg-amber-300'
-                          : 'bg-emerald-400'
-                      }`}
-                    />
+                    <span className="inline-block w-2 h-4 ml-1 align-middle animate-pulse bg-[#064E3B]" />
                   )}
 
                   {/* Blok Penandatanganan Resmi (rata kanan) */}
@@ -926,8 +955,8 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                             <div
                               key={`sig-${idx}`}
                               className={`${
-                                isBold ? 'font-bold underline underline-offset-2' : ''
-                              } ${isLight ? 'text-slate-900' : 'text-slate-100'}`}
+                                isBold ? 'font-bold underline underline-offset-2 text-[#090D16]' : 'text-[#0F172A]'
+                              }`}
                             >
                               {clean}
                             </div>
@@ -940,27 +969,15 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                   {/* Pemisah Cetak & Lampiran Referensi Sitasi */}
                   {sections.appendixMarkdown && (
                     <div className="mt-10 pt-2">
-                      <div
-                        className={`flex items-center gap-2 text-[10px] font-sans font-semibold uppercase tracking-wider mb-3 ${
-                          isLight ? 'text-slate-500' : 'text-slate-400'
-                        }`}
-                      >
+                      <div className="flex items-center gap-2 text-[10px] font-sans font-semibold uppercase tracking-wider mb-3 text-[#1E293B]">
                         <Scissors className="w-3.5 h-3.5 shrink-0" />
-                        <div className="flex-1 border-t border-dashed border-slate-400/70" />
+                        <div className="flex-1 border-t border-dashed border-slate-400" />
                         <span className="shrink-0">
                           Batas Cetak Naskah Tanda Tangan · Lampiran Catatan Kaki
                         </span>
-                        <div className="flex-1 border-t border-dashed border-slate-400/70" />
+                        <div className="flex-1 border-t border-dashed border-slate-400" />
                       </div>
-                      <div
-                        className={`rounded-xl border p-4 sm:p-5 ${
-                          isLight
-                            ? 'bg-slate-50 border-slate-300'
-                            : theme === 'amber-crimson'
-                            ? 'bg-[#0F131F] border-[#3B2836]'
-                            : 'bg-slate-950/70 border-slate-800'
-                        }`}
-                      >
+                      <div className="rounded-xl border border-slate-300 bg-slate-50 p-4 sm:p-5 text-[#0F172A]">
                         <ReactMarkdown
                           remarkPlugins={[remarkGfm]}
                           components={markdownComponents}
@@ -973,24 +990,8 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
 
                   {/* Grounded Citations Card */}
                   {groundedSources.length > 0 && (
-                    <div
-                      className={`mt-5 rounded-xl border p-4 space-y-2.5 font-sans ${
-                        isLight
-                          ? 'bg-emerald-50/70 border-emerald-200'
-                          : theme === 'amber-crimson'
-                          ? 'bg-rose-950/25 border-rose-500/35'
-                          : 'bg-slate-950/70 border-emerald-500/35'
-                      }`}
-                    >
-                      <div
-                        className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
-                          isLight
-                            ? 'text-emerald-900'
-                            : theme === 'amber-crimson'
-                            ? 'text-amber-300'
-                            : 'text-emerald-300'
-                        }`}
-                      >
+                    <div className="mt-5 rounded-xl border border-emerald-300 bg-emerald-50/75 p-4 space-y-2.5 font-sans">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#065F46]">
                         <Globe className="w-4 h-4 shrink-0" />
                         <span>Sumber Regulasi Terverifikasi (JDIH / BPK)</span>
                       </div>
@@ -1001,29 +1002,19 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                             href={src.uri}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`flex items-start justify-between gap-2 p-2.5 rounded-lg border text-xs transition-colors ${
-                              isLight
-                                ? 'bg-white hover:bg-emerald-100/60 border-emerald-200 text-slate-900'
-                                : theme === 'amber-crimson'
-                                ? 'bg-[#171B2A] hover:bg-rose-950/50 border-[#4A2536] text-slate-100'
-                                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-100'
-                            }`}
+                            className="flex items-start justify-between gap-2 p-2.5 rounded-lg border text-xs transition-colors bg-white hover:bg-emerald-100/70 border-emerald-300 text-[#0F172A]"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-[11px] leading-snug line-clamp-2">
+                              <div className="font-semibold text-[11px] leading-snug line-clamp-2 text-[#090D16]">
                                 {src.title}
                               </div>
                               {src.domain && (
-                                <div
-                                  className={`text-[10px] mt-0.5 ${
-                                    isLight ? 'text-emerald-700' : 'text-cyan-400'
-                                  }`}
-                                >
+                                <div className="text-[10px] mt-0.5 text-[#065F46] font-medium">
                                   {src.domain}
                                 </div>
                               )}
                             </div>
-                            <ExternalLink className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-70" />
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#065F46]" />
                           </a>
                         ))}
                       </div>
@@ -1035,18 +1026,14 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                       <div
                         className={`mt-4 rounded-xl border px-3.5 py-2.5 text-[11px] font-sans flex items-start gap-2 ${
                           groundingMode === 'closed-mode'
-                            ? isLight
-                              ? 'bg-slate-100 border-slate-300 text-slate-800'
-                              : 'bg-slate-900/90 border-amber-500/40 text-amber-200'
-                            : isLight
-                            ? 'bg-amber-50 border-amber-200 text-amber-900'
-                            : 'bg-amber-950/40 border-amber-500/35 text-amber-200'
+                            ? 'bg-slate-100 border-slate-300 text-[#0F172A]'
+                            : 'bg-amber-50 border-amber-300 text-amber-950'
                         }`}
                       >
                         {groundingMode === 'closed-mode' ? (
-                          <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+                          <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                         ) : (
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                         )}
                         <span className="leading-relaxed">{groundingNotice}</span>
                       </div>
@@ -1054,28 +1041,14 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
                 </article>
               ) : (
                 <div className="py-12 text-center space-y-3 font-sans">
-                  <div
-                    className={`w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border ${
-                      isLight
-                        ? 'bg-slate-50 border-slate-200 text-slate-400'
-                        : 'bg-slate-800/80 border-slate-700 text-slate-500'
-                    }`}
-                  >
+                  <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border bg-slate-100 border-slate-300 text-[#064E3B]">
                     <ClipboardList className="w-6 h-6" />
                   </div>
                   <div className="space-y-1 max-w-md mx-auto">
-                    <p
-                      className={`text-sm font-bold ${
-                        isLight ? 'text-slate-700' : 'text-slate-200'
-                      }`}
-                    >
+                    <p className="text-sm font-bold text-[#090D16]">
                       Menunggu Bahan Telaahan Staf
                     </p>
-                    <p
-                      className={`text-xs leading-relaxed ${
-                        isLight ? 'text-slate-500' : 'text-slate-400'
-                      }`}
-                    >
+                    <p className="text-xs leading-relaxed text-[#1E293B]">
                       Naskah resmi <strong>TELAAHAN STAF</strong> (Blok Identitas Tanpa Garis, I.
                       Persoalan s.d. VI. Saran, Blok Tanda Tangan, serta Lampiran Referensi Sitasi
                       terpisah) sesuai <strong>Permendagri No. 1/2023</strong> &amp;{' '}
@@ -1141,6 +1114,15 @@ export const TelaahanStafDocumentEditor: React.FC<TelaahanStafDocumentEditorProp
           Target IV. Analisis: ±800 kata (5 Sub-Dimensi)
         </span>
       </div>
+
+      <ExecutiveBriefModal
+        isOpen={isBriefModalOpen}
+        onClose={() => setIsBriefModalOpen(false)}
+        moduleType="telaahan_staf"
+        documentMarkdown={markdown}
+        contextLabel={`Telaahan Staf — ${extractTelaahanStafSubject(markdown)}`}
+        defaultFilenameBase={`Telaahan_Staf_${extractTelaahanStafSubject(markdown)}`}
+      />
     </div>
   );
 };

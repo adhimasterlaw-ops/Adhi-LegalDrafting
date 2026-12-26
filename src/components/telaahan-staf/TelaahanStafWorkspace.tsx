@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ClipboardList, FileSignature } from 'lucide-react';
 import { useAppTheme } from '../../context/ThemeContext';
 import {
+  ConsultationBridgePayload,
   GroundedSourceItem,
   LegalOpinionAttachment,
   PustakaBridgePayload,
@@ -54,10 +55,12 @@ const DEFAULT_CONFIG: TelaahanStafConfig = {
 
 interface TelaahanStafWorkspaceProps {
   incomingAttachment?: PustakaBridgePayload | null;
+  incomingConsultation?: ConsultationBridgePayload | null;
 }
 
 export const TelaahanStafWorkspace: React.FC<TelaahanStafWorkspaceProps> = ({
   incomingAttachment,
+  incomingConsultation,
 }) => {
   const { theme, isLight } = useAppTheme();
   const [messages, setMessages] = useState<TelaahanStafChatMessage[]>([]);
@@ -99,6 +102,28 @@ export const TelaahanStafWorkspace: React.FC<TelaahanStafWorkspaceProps> = ({
     setMobileTab('chat');
     setErrorMsg(null);
   }, [incomingAttachment]);
+
+  useEffect(() => {
+    if (!incomingConsultation || incomingConsultation.target !== 'telaahan-staf') return;
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    const size = new Blob([incomingConsultation.transcriptText]).size;
+    const contextAtt: LegalOpinionAttachment = {
+      id: `consult-ts-${incomingConsultation.nonce}`,
+      name: incomingConsultation.referenceFileName,
+      size,
+      type: 'text/plain',
+      isImage: false,
+      extractedText: incomingConsultation.transcriptText,
+      isExtracting: false,
+    };
+    setMobileTab('chat');
+    setErrorMsg(null);
+    void handleSend(incomingConsultation.promptText, [contextAtt], true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingConsultation?.nonce]);
 
   const handleAddFiles = async (fileList: FileList | File[]) => {
     const incoming = Array.from(fileList);
@@ -246,18 +271,27 @@ export const TelaahanStafWorkspace: React.FC<TelaahanStafWorkspaceProps> = ({
     setMobileTab('chat');
   };
 
-  const handleSend = async (overrideText?: string) => {
+  const handleSend = async (
+    overrideText?: string,
+    overrideAttachments?: LegalOpinionAttachment[],
+    forceRestart = false
+  ) => {
     const textToSend = (overrideText !== undefined ? overrideText : inputValue).trim();
-    const readyAttachments = attachments.filter((a) => !a.isExtracting && !a.extractError);
+    const readyAttachments =
+      overrideAttachments !== undefined
+        ? overrideAttachments
+        : attachments.filter((a) => !a.isExtracting && !a.extractError);
 
-    if ((!textToSend && readyAttachments.length === 0) || isStreaming) return;
+    if ((!textToSend && readyAttachments.length === 0) || (isStreaming && !forceRestart)) return;
 
     setErrorMsg(null);
     if (overrideText === undefined) {
       setInputValue('');
     }
     const outgoingAttachments = [...readyAttachments];
-    setAttachments([]);
+    if (overrideAttachments === undefined) {
+      setAttachments([]);
+    }
 
     const userMsgId = `ts-u-${Date.now()}`;
     const aiMsgId = `ts-a-${Date.now() + 1}`;
@@ -530,7 +564,7 @@ export const TelaahanStafWorkspace: React.FC<TelaahanStafWorkspaceProps> = ({
           />
         </div>
 
-        <div className={mobileTab === 'doc' || isFullscreen ? 'block' : 'hidden lg:block'}>
+        <div className={mobileTab === 'doc' || isFullscreen ? 'block min-w-0' : 'hidden lg:block min-w-0'}>
           <TelaahanStafDocumentEditor
             markdown={documentMarkdown}
             originalAiMarkdown={originalAiMarkdown}

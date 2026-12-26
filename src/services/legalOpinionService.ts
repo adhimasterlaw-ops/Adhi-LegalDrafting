@@ -1,9 +1,45 @@
 import {
   GroundedSourceItem,
+  LegalOpinionMethod,
   LegalOpinionStageId,
   LegalOpinionStageItem,
   LegalOpinionStreamRequest,
 } from '../types';
+
+export interface LegalOpinionMethodOption {
+  id: LegalOpinionMethod;
+  label: string;
+  badgeText: string;
+  flowLabel: string;
+  tooltip: string;
+}
+
+export const LEGAL_OPINION_METHODS: LegalOpinionMethodOption[] = [
+  {
+    id: 'FIRAC',
+    label: 'FIRAC',
+    badgeText: 'Default',
+    flowLabel: 'Fakta → Isu → Aturan → Analisis → Kesimpulan',
+    tooltip:
+      'FIRAC (Facts → Issue → Rule → Application → Conclusion): Kasus kompleks dengan banyak dokumen lampiran, kronologi panjang, atau potensi sengketa yang menuntut pemilahan fakta secara ketat.',
+  },
+  {
+    id: 'CIRAC',
+    label: 'CIRAC',
+    badgeText: 'Pimpinan',
+    flowLabel: 'Kesimpulan Awal → Isu → Aturan → Analisis → Kesimpulan Akhir',
+    tooltip:
+      'CIRAC (Conclusion → Issue → Rule → Application → Conclusion): Pembaca memiliki waktu terbatas dan butuh langsung tahu jawaban akhirnya di paragraf pertama (Executive Summary), baru kemudian membaca dasar hukum dan analisisnya di bawah.',
+  },
+  {
+    id: 'IRAC',
+    label: 'IRAC',
+    badgeText: 'Normatif',
+    flowLabel: 'Isu → Aturan → Analisis → Kesimpulan',
+    tooltip:
+      'IRAC (Issue → Rule → Application → Conclusion): Permasalahan hukum bersifat konseptual/normatif (fakta sudah jelas dan singkat), misalnya menjawab pertanyaan tafsir satu pasal.',
+  },
+];
 
 export const LEGAL_OPINION_STAGE_TEMPLATES: Array<{
   id: LegalOpinionStageId;
@@ -60,12 +96,26 @@ export function countLegalOpinionCitations(markdown: string): number {
   return matches ? matches.length : 0;
 }
 
-export function countLegalOpinionAnalysisWords(markdown: string): number {
+export function countLegalOpinionAnalysisWords(
+  markdown: string,
+  method?: LegalOpinionMethod
+): number {
   const text = (markdown || '').replace(/\r\n/g, '\n');
-  const startMatch = text.match(/^\s*##\s+IV\.\s+ANALISIS[^\n]*$/im);
+  // FIRAC & CIRAC memakai Bagian IV. ANALISIS...; IRAC memakai Bagian III. ANALISIS...
+  const primaryPattern =
+    method === 'IRAC'
+      ? /^\s*##\s+III\.\s+ANALISIS[^\n]*$/im
+      : /^\s*##\s+IV\.\s+ANALISIS[^\n]*$/im;
+  const fallbackPattern = /^\s*##\s+(?:IV|III)\.\s+ANALISIS[^\n]*$/im;
+
+  const startMatch = text.match(primaryPattern) || text.match(fallbackPattern);
   if (!startMatch || startMatch.index === undefined) return 0;
+
+  const isRomanIII = /^\s*##\s+III\./i.test(startMatch[0]);
   const afterStart = text.slice(startMatch.index + startMatch[0].length);
-  const endMatch = afterStart.match(/^\s*##\s+(?:V\.|VI\.)\b/im);
+  const endMatch = afterStart.match(
+    isRomanIII ? /^\s*##\s+(?:IV|V|VI)\./im : /^\s*##\s+(?:V|VI)\./im
+  );
   const sectionBody =
     endMatch && endMatch.index !== undefined ? afterStart.slice(0, endMatch.index) : afterStart;
   const cleaned = sectionBody
@@ -92,7 +142,7 @@ export const SAMPLE_LEGAL_OPINION_PROMPTS: Array<{
     title: 'Sengketa Pembatalan Kerja Sama Pihak Ketiga (KSO)',
     summary: 'Bedah risiko gugatan perdata vs kewenangan PTUN',
     prompt:
-      'Instansi daerah ingin memutus sepihak kontrak Kerja Sama Operasi (KSO) alat kesehatan dengan pihak swasta karena dugaan wanprestasi jadwal pengadaan, namun klausul force majeure dan denda keterlambatan tidak rinci di perjanjian. Mohon berikan analisis yuridis kritis (IRAC), risiko gugatan, dan langkah hukum paling aman sebelum pemutusan kontrak.',
+      'Instansi daerah ingin memutus sepihak kontrak Kerja Sama Operasi (KSO) alat kesehatan dengan pihak swasta karena dugaan wanprestasi jadwal pengadaan, namun klausul force majeure dan denda keterlambatan tidak rinci di perjanjian. Mohon berikan analisis yuridis kritis, risiko gugatan, dan langkah hukum paling aman sebelum pemutusan kontrak.',
   },
   {
     title: 'Uji Keabsahan Diskresi Pejabat Saat Keadaan Darurat',

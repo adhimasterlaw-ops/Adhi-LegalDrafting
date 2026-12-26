@@ -15,6 +15,8 @@ import {
   AnalyzeStageRequest,
   AnalyzeStageResponse,
   AnalyzeStreamRequest,
+  CitationComparisonRequest,
+  CitationComparisonResponse,
   ExtractDocumentTextResponse,
 } from '../types';
 
@@ -602,3 +604,61 @@ export function parseAuditScorecard(markdown: string): {
   if (overallScore === null && indicators.length === 0) return null;
   return { overallScore, statusVerdict, indicators, redFlags };
 }
+
+/**
+ * Ekstraksi cepat kandidat sitasi peraturan di sisi klien untuk pratinjau instan
+ * sebelum perbandingan daring ke regulasi sektoral pusat terbaru selesai.
+ */
+export function extractLocalCitationCandidates(text: string): string[] {
+  if (!text) return [];
+  const pattern =
+    /\b(?:Undang-Undang|UU|Peraturan Pemerintah|PP|Peraturan Presiden|Perpres|Peraturan Menteri(?:\s+[A-Za-z]+){0,3}|Permen(?:kes|dagri|keu|panrb|kumham|pupr|dikbud|lhk|sos|kominfo)?|Keputusan Menteri|Kepmen(?:kes|dagri)?|Peraturan Daerah|Perda|Peraturan Gubernur|Pergub|Peraturan Bupati|Perbup|Peraturan Wali\s?kota|Perwali)\s+(?:Nomor|No\.?)\s*\d+(?:\/[A-Za-z0-9.-]+)?(?:\s+Tahun\s+\d{4}|\/\d{4})/gi;
+  const seen = new Set<string>();
+  const results: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = pattern.exec(text)) !== null) {
+    const cleaned = m[0].replace(/\s+/g, ' ').trim();
+    const key = cleaned
+      .toLowerCase()
+      .replace(/\bnomor\b/g, 'no.')
+      .replace(/\s+tahun\s+/g, '/')
+      .replace(/[^\w/.]+/g, '');
+    if (!seen.has(key)) {
+      seen.add(key);
+      results.push(cleaned);
+    }
+    if (results.length >= 30) break;
+  }
+  return results;
+}
+
+/**
+ * Memanggil endpoint perbandingan sitasi otomatis dengan peraturan sektoral pusat terbaru.
+ */
+export async function compareDraftCitations(
+  payload: CitationComparisonRequest,
+  signal?: AbortSignal
+): Promise<CitationComparisonResponse> {
+  const response = await fetch('/v1/analyzer/compare-citations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  let data: any = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Abaikan bila respons bukan JSON
+  }
+
+  if (!response.ok || !data?.success) {
+    throw new Error(
+      data?.message || `Gagal membandingkan sitasi regulasi (HTTP ${response.status}).`
+    );
+  }
+
+  return data as CitationComparisonResponse;
+}
+

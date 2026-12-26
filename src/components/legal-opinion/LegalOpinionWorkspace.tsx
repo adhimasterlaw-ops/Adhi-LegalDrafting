@@ -2,9 +2,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquareText, BookOpenCheck } from 'lucide-react';
 import { useAppTheme } from '../../context/ThemeContext';
 import {
+  ConsultationBridgePayload,
   GroundedSourceItem,
   LegalOpinionAttachment,
   LegalOpinionChatMessage,
+  LegalOpinionMethod,
   LegalOpinionStageId,
   LegalOpinionStageItem,
   PustakaBridgePayload,
@@ -46,10 +48,12 @@ function fileToDataUrl(file: File): Promise<string> {
 
 interface LegalOpinionWorkspaceProps {
   incomingAttachment?: PustakaBridgePayload | null;
+  incomingConsultation?: ConsultationBridgePayload | null;
 }
 
 export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
   incomingAttachment,
+  incomingConsultation,
 }) => {
   const { theme, isLight } = useAppTheme();
   const [messages, setMessages] = useState<LegalOpinionChatMessage[]>([]);
@@ -68,6 +72,8 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
   >(undefined);
   const [docGroundingNotice, setDocGroundingNotice] = useState<string | undefined>(undefined);
   const [useWebGrounding, setUseWebGrounding] = useState(true);
+  const [selectedMethod, setSelectedMethod] = useState<LegalOpinionMethod>('FIRAC');
+  const [docMethod, setDocMethod] = useState<LegalOpinionMethod>('FIRAC');
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -90,6 +96,28 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
     setMobileTab('chat');
     setErrorMsg(null);
   }, [incomingAttachment]);
+
+  useEffect(() => {
+    if (!incomingConsultation || incomingConsultation.target !== 'legal-opinion') return;
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    const size = new Blob([incomingConsultation.transcriptText]).size;
+    const contextAtt: LegalOpinionAttachment = {
+      id: `consult-lo-${incomingConsultation.nonce}`,
+      name: incomingConsultation.referenceFileName,
+      size,
+      type: 'text/plain',
+      isImage: false,
+      extractedText: incomingConsultation.transcriptText,
+      isExtracting: false,
+    };
+    setMobileTab('chat');
+    setErrorMsg(null);
+    void handleSend(incomingConsultation.promptText, [contextAtt], true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingConsultation?.nonce]);
 
   const handleAddFiles = async (fileList: FileList | File[]) => {
     const incoming = Array.from(fileList);
@@ -236,31 +264,43 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
     setDocGroundedSources([]);
     setDocGroundingMode(undefined);
     setDocGroundingNotice(undefined);
+    setDocMethod(selectedMethod);
     setMobileTab('chat');
   };
 
-  const handleSend = async (overrideText?: string) => {
+  const handleSend = async (
+    overrideText?: string,
+    overrideAttachments?: LegalOpinionAttachment[],
+    forceRestart = false
+  ) => {
     const textToSend = (overrideText !== undefined ? overrideText : inputValue).trim();
-    const readyAttachments = attachments.filter((a) => !a.isExtracting && !a.extractError);
+    const readyAttachments =
+      overrideAttachments !== undefined
+        ? overrideAttachments
+        : attachments.filter((a) => !a.isExtracting && !a.extractError);
 
-    if ((!textToSend && readyAttachments.length === 0) || isStreaming) return;
+    if ((!textToSend && readyAttachments.length === 0) || (isStreaming && !forceRestart)) return;
 
     setErrorMsg(null);
     if (overrideText === undefined) {
       setInputValue('');
     }
     const outgoingAttachments = [...readyAttachments];
-    setAttachments([]);
+    if (overrideAttachments === undefined) {
+      setAttachments([]);
+    }
 
     const userMsgId = `u-${Date.now()}`;
     const aiMsgId = `a-${Date.now() + 1}`;
     const timeStr = formatClock();
 
+    const requestMethod = selectedMethod;
     const userMsg: LegalOpinionChatMessage = {
       id: userMsgId,
       role: 'user',
       content: textToSend || 'Mohon telaah dokumen terlampir dan susun Legal Opinion lengkap.',
       timestamp: timeStr,
+      method: requestMethod,
       attachments: outgoingAttachments.map((a) => ({
         name: a.name,
         size: a.size,
@@ -279,6 +319,7 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
       role: 'assistant',
       content: '',
       timestamp: timeStr,
+      method: requestMethod,
       stages: initialStages,
       isStreaming: true,
       groundingMode: useWebGrounding ? 'google-search' : 'closed-mode',
@@ -318,6 +359,7 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
           })),
           currentOpinionMarkdown: opinionMarkdown,
           useWebGrounding,
+          method: requestMethod,
         },
         {
           onStart: (model) => {
@@ -359,6 +401,7 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
             }
           },
           onOpinionChunk: (fullOpinion) => {
+            setDocMethod(requestMethod);
             setOpinionMarkdown(fullOpinion);
             setOriginalAiMarkdown(fullOpinion);
             setIsDirty(false);
@@ -378,6 +421,7 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
             groundingNotice,
           }) => {
             if (hasOpinionUpdate && finalDoc) {
+              setDocMethod(requestMethod);
               setOpinionMarkdown(finalDoc);
               setOriginalAiMarkdown(finalDoc);
               setIsDirty(false);
@@ -393,7 +437,7 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
                       content:
                         chatReply ||
                         (hasOpinionUpdate
-                          ? 'Pendapat Hukum (Legal Opinion) lengkap berformat IRAC dengan sitasi eksplisit telah selesai disusun di panel kanan. Silakan tinjau, sunting, atau ajukan pertanyaan lanjutan.'
+                          ? `Pendapat Hukum (Legal Opinion) lengkap berformat ${requestMethod} dengan sitasi eksplisit telah selesai disusun di panel kanan. Silakan tinjau, sunting, atau ajukan pertanyaan lanjutan.`
                           : 'Analisis selesai.'),
                       modelUsed: model,
                       hasUpdatedDocument: hasOpinionUpdate,
@@ -516,6 +560,8 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
             isStreaming={isStreaming}
             useWebGrounding={useWebGrounding}
             onToggleWebGrounding={() => setUseWebGrounding((prev) => !prev)}
+            selectedMethod={selectedMethod}
+            onSelectMethod={setSelectedMethod}
             onViewDocument={() => setMobileTab('doc')}
             errorMsg={errorMsg}
             onDismissError={() => setErrorMsg(null)}
@@ -523,7 +569,7 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
         </div>
 
         {/* Panel Kanan: Rich Document Viewer & Editor + Export */}
-        <div className={mobileTab === 'doc' || isFullscreen ? 'block' : 'hidden lg:block'}>
+        <div className={mobileTab === 'doc' || isFullscreen ? 'block min-w-0' : 'hidden lg:block min-w-0'}>
           <LegalOpinionDocumentEditor
             markdown={opinionMarkdown}
             originalAiMarkdown={originalAiMarkdown}
@@ -542,6 +588,7 @@ export const LegalOpinionWorkspace: React.FC<LegalOpinionWorkspaceProps> = ({
             groundedSources={docGroundedSources}
             groundingMode={docGroundingMode}
             groundingNotice={docGroundingNotice}
+            activeMethod={opinionMarkdown.trim() ? docMethod : selectedMethod}
           />
         </div>
       </div>

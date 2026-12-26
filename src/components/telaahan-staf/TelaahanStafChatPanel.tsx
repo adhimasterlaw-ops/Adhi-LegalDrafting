@@ -2,13 +2,8 @@ import React, { useRef, useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
-  Plus,
-  Send,
-  Square,
   RotateCcw,
   FileText,
-  Image as ImageIcon,
-  X,
   Loader2,
   CheckCircle2,
   Circle,
@@ -24,6 +19,7 @@ import {
   SlidersHorizontal,
   Landmark,
 } from 'lucide-react';
+import { TwoTierChatInput } from '../TwoTierChatInput';
 import { useAppTheme } from '../../context/ThemeContext';
 import {
   LegalOpinionAttachment,
@@ -58,11 +54,6 @@ interface TelaahanStafChatPanelProps {
   onDismissError?: () => void;
 }
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function highlightCitationsInText(text: string): string {
   return (text || '')
@@ -181,33 +172,11 @@ export const TelaahanStafChatPanel: React.FC<TelaahanStafChatPanelProps> = ({
 }) => {
   const { theme, isLight } = useAppTheme();
   const [configOpen, setConfigOpen] = useState(true);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 156)}px`;
-  }, [inputValue]);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, isStreaming]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (!isStreaming && (inputValue.trim() || attachments.length > 0)) {
-        onSend();
-      }
-    }
-  };
-
-  const hasExtracting = attachments.some((a) => a.isExtracting);
-  const canSend =
-    !isStreaming && !hasExtracting && (inputValue.trim().length > 0 || attachments.length > 0);
 
   const inputClass = `w-full px-2.5 py-1.5 rounded-lg border text-[11px] outline-none transition-colors ${
     isLight
@@ -732,197 +701,24 @@ export const TelaahanStafChatPanel: React.FC<TelaahanStafChatPanelProps> = ({
         </div>
       )}
 
-      {/* Bottom Input Bar (Google Chatbot Style) */}
-      <div
-        className={`p-3 border-t shrink-0 transition-colors ${
-          isLight
-            ? 'bg-slate-50/90 border-slate-200'
-            : theme === 'amber-crimson'
-            ? 'bg-[#0F131F] border-[#3B2836]'
-            : 'bg-slate-950/75 border-slate-800'
-        }`}
-      >
-        {/* Removable Attachment Chips */}
-        {attachments.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mb-2">
-            {attachments.map((att) => (
-              <div
-                key={att.id}
-                className={`inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-xl border text-[11px] max-w-full ${
-                  att.extractError
-                    ? isLight
-                      ? 'bg-red-50 border-red-300 text-red-800'
-                      : 'bg-rose-950/60 border-rose-500/40 text-rose-200'
-                    : isLight
-                    ? 'bg-white border-slate-300 text-slate-800 shadow-xs'
-                    : theme === 'amber-crimson'
-                    ? 'bg-[#191E2F] border-[#4A2536] text-slate-200'
-                    : 'bg-slate-900 border-slate-700 text-slate-200'
-                }`}
-              >
-                {att.isExtracting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-emerald-500" />
-                ) : att.isImage && att.previewUrl ? (
-                  <img
-                    src={att.previewUrl}
-                    alt={att.name}
-                    className="w-5 h-5 rounded object-cover shrink-0 border border-black/10"
-                  />
-                ) : att.isImage ? (
-                  <ImageIcon className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                ) : (
-                  <FileText className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-                )}
-                <div className="min-w-0 leading-tight">
-                  <div className="font-semibold truncate max-w-[145px]">{att.name}</div>
-                  <div className={`text-[9px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                    {att.isExtracting
-                      ? 'Membaca teks...'
-                      : att.extractError
-                      ? 'Gagal baca'
-                      : `${formatFileSize(att.size)}${att.isImage ? ' · Scan' : ''}`}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onRemoveAttachment(att.id)}
-                  className={`p-0.5 rounded-full transition-colors cursor-pointer ${
-                    isLight
-                      ? 'hover:bg-slate-200 text-slate-500'
-                      : 'hover:bg-slate-700 text-slate-400'
-                  }`}
-                  title="Hapus lampiran"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Pill Container */}
-        <div
-          className={`flex items-end gap-2 rounded-3xl border px-2.5 py-2 shadow-sm transition-all ${
-            isLight
-              ? 'bg-white border-slate-300 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15'
-              : theme === 'amber-crimson'
-              ? 'bg-[#171B2A] border-[#4A2536] focus-within:border-rose-500 focus-within:ring-2 focus-within:ring-rose-500/20'
-              : 'bg-slate-900 border-slate-700 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20'
-          }`}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept=".pdf,.docx,.txt,.jpg,.jpeg,.png"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files && e.target.files.length > 0) {
-                onAddFiles(e.target.files);
-                e.target.value = '';
-              }
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isStreaming}
-            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-40 ${
-              isLight
-                ? 'bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800'
-                : theme === 'amber-crimson'
-                ? 'bg-[#251A2A] hover:bg-rose-900/70 text-amber-200'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-            }`}
-            title="Lampirkan bahan analisis (.pdf, .docx, .txt, .jpg, .png)"
-          >
-            <Plus className="w-5 h-5" />
-          </button>
-
-          {/* Toggle Pill: Verifikasi Web (JDIH Search) vs Mode Tertutup (File-Only) */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={useWebGrounding}
-            onClick={onToggleWebGrounding}
-            disabled={isStreaming}
-            title={
-              useWebGrounding
-                ? 'Aktif: AI memverifikasi status peraturan terbaru via pencarian JDIH/BPK.'
-                : 'Tertutup: Tidak ada kueri pencarian web keluar. AI hanya menganalisis dokumen lampiran & input Anda.'
-            }
-            className={`h-9 px-2.5 rounded-full border inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer disabled:opacity-50 ${
-              useWebGrounding
-                ? isLight
-                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
-                  : 'bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border-emerald-500/45'
-                : isLight
-                ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
-                : 'bg-amber-950/50 hover:bg-amber-900/50 text-amber-300 border-amber-500/45'
-            }`}
-          >
-            {useWebGrounding ? (
-              <Globe className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <Lock className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="hidden sm:inline">
-              {useWebGrounding ? 'Verifikasi Web (JDIH)' : 'Mode Tertutup (File-Only)'}
-            </span>
-            <span className="sm:hidden">{useWebGrounding ? 'JDIH' : 'Tertutup'}</span>
-          </button>
-
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={inputValue}
-            onChange={(e) => onInputChange(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Uraikan pokok persoalan, arahan pimpinan, atau permintaan revisi poin..."
-            className={`flex-1 bg-transparent resize-none outline-none text-xs sm:text-[13px] leading-relaxed py-1.5 max-h-[156px] ${
-              isLight
-                ? 'text-slate-900 placeholder:text-slate-400'
-                : 'text-slate-100 placeholder:text-slate-500'
-            }`}
-          />
-
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={onStop}
-              className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-sm ${
-                isLight
-                  ? 'bg-red-600 hover:bg-red-700 text-white'
-                  : 'bg-rose-600 hover:bg-rose-500 text-white'
-              }`}
-              title="Hentikan generasi (Stop Generation)"
-            >
-              <Square className="w-3.5 h-3.5 fill-current" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onSend()}
-              disabled={!canSend}
-              className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shadow-sm ${
-                isLight
-                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
-                  : theme === 'amber-crimson'
-                  ? 'bg-rose-700 hover:bg-rose-600 text-amber-100'
-                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-              }`}
-              title="Kirim arahan (Enter)"
-            >
-              <Send className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        <div className="mt-1.5 px-2 flex items-center justify-between text-[10px] text-slate-500">
-          <span>Lampiran: surat masuk, nota dinas, proposal, draf (.pdf/.docx/.txt/.jpg/.png)</span>
-          <span className="hidden sm:inline">Enter kirim · Shift+Enter baris baru</span>
-        </div>
-      </div>
+      {/* Two-Tier Gemini-Style Chat Input Bar */}
+      <TwoTierChatInput
+        inputValue={inputValue}
+        onInputChange={onInputChange}
+        attachments={attachments}
+        onAddFiles={onAddFiles}
+        onRemoveAttachment={onRemoveAttachment}
+        onSend={() => onSend()}
+        onStop={onStop}
+        isStreaming={isStreaming}
+        useWebGrounding={useWebGrounding}
+        onToggleWebGrounding={onToggleWebGrounding}
+        placeholder="Ceritakan kronologi kasus, pokok persoalan, atau ajukan pertanyaan hukum..."
+        attachmentButtonTitle="Lampirkan bahan analisis (.pdf, .docx, .txt, .jpg, .png)"
+        sendButtonTitle="Kirim arahan (Enter)"
+        helperTextLeft="Lampiran: surat masuk, nota dinas, proposal, draf (.pdf/.docx/.txt/.jpg/.png)"
+        helperTextRight="Enter kirim · Shift+Enter baris baru"
+      />
     </div>
   );
 };

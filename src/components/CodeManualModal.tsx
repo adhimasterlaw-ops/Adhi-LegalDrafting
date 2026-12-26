@@ -19,7 +19,7 @@ export const CodeManualModal: React.FC<CodeManualModalProps> = ({ isOpen, onClos
 
   const frontendCode = `// ============================================================================
 // A. SISI FRONTEND (React.js / JavaScript Client-Side Handler)
-// ADHI LEGAL DRAFTING SYSTEM
+// ADHI LEXIA — Adhi Legal Expert & Intelligence Assistant
 // ============================================================================
 import React, { useState } from 'react';
 import { jsPDF } from 'jspdf';
@@ -245,9 +245,9 @@ Wajib hasilkan 3 Paket Utama secara lengkap tanpa memotong baris:
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                MANUAL INTEGRASI API & ARSITEKTUR KODE LENGKAP
+                MANUAL INTEGRASI API & ARSITEKTUR ADHI LEXIA
                 <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-500/30">
-                  TUGAS 2 TERVERIFIKASI
+                  ADHI LEXIA API
                 </span>
               </h2>
               <p className="text-xs text-slate-400">

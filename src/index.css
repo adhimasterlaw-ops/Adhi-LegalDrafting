@@ -80,36 +80,82 @@ html, body {
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
 }
 
-/* Typography styling for legislative and academic drafting */
+@keyframes justitia-float {
+  0% {
+    transform: translateY(0px) scale(1.03);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.05);
+  }
+  100% {
+    transform: translateY(0px) scale(1.03);
+  }
+}
+
+.justitia-float-hover {
+  transition: transform 300ms ease, filter 300ms ease;
+  will-change: transform;
+}
+
+.justitia-float-hover:hover {
+  animation: justitia-float 2.2s ease-in-out infinite;
+  filter: drop-shadow(0 14px 22px rgba(212, 175, 55, 0.25));
+}
+
+@layer components {
+  [data-theme="light-judicial"] #statutory-override-section #statutory-upload-card {
+    background-color: #ffffff;
+    background-image: none;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+
+  [data-theme="light-judicial"] #empirical-reference-card {
+    background-color: #f8fafc;
+    background-image: none;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+}
+
+/* Typography styling for legislative and academic drafting — always crisp print ink on white paper */
+.legal-document-body {
+  background-color: #ffffff;
+  color: #0f172a;
+  opacity: 1;
+}
+
 .legal-document-body h1 {
   font-size: 1.4rem;
   font-weight: 800;
   text-align: center;
-  color: #f8fafc;
+  color: #090d16;
   margin-top: 1.75rem;
   margin-bottom: 1rem;
   font-family: 'Cinzel', Georgia, serif;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  border-bottom: 2px solid #0f172a;
   padding-bottom: 0.5rem;
 }
 
 .legal-document-body h2 {
   font-size: 1.2rem;
   font-weight: 700;
-  color: #fcd34d;
+  color: #064e3b;
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
   font-family: 'Cinzel', Georgia, serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 0.25rem;
 }
 
 .legal-document-body h3 {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #e2e8f0;
+  color: #090d16;
   margin-top: 1.25rem;
   margin-bottom: 0.5rem;
   font-family: 'Plus Jakarta Sans', sans-serif;
@@ -117,16 +163,17 @@ html, body {
 
 .legal-document-body h4 {
   font-size: 0.95rem;
-  font-weight: 600;
-  color: #cbd5e1;
+  font-weight: 700;
+  color: #1e293b;
   margin-top: 1rem;
   margin-bottom: 0.4rem;
 }
 
 .legal-document-body p {
   margin-bottom: 0.85rem;
-  line-height: 1.7;
-  color: #cbd5e1;
+  line-height: 1.72;
+  color: #0f172a;
+  opacity: 1;
   text-align: justify;
 }
 
@@ -134,44 +181,55 @@ html, body {
   list-style-type: disc;
   padding-left: 1.5rem;
   margin-bottom: 0.85rem;
-  color: #cbd5e1;
+  color: #0f172a;
+  opacity: 1;
 }
 
 .legal-document-body ol {
   list-style-type: decimal;
   padding-left: 1.5rem;
   margin-bottom: 0.85rem;
-  color: #cbd5e1;
+  color: #0f172a;
+  opacity: 1;
 }
 
 .legal-document-body li {
   margin-bottom: 0.35rem;
-  line-height: 1.6;
+  line-height: 1.65;
+  color: #0f172a;
+  opacity: 1;
 }
 
 .legal-document-body strong {
-  color: #f1f5f9;
+  color: #090d16;
   font-weight: 700;
 }
 
 .legal-document-body hr {
-  border-color: rgba(148, 163, 184, 0.2);
+  border-color: #cbd5e1;
   margin: 1.5rem 0;
 }
 
 .legal-document-body blockquote {
-  border-left: 3px solid #f59e0b;
-  padding-left: 1rem;
-  font-style: italic;
-  color: #94a3b8;
+  border-left: 4px solid #064e3b;
+  background-color: #f8fafc;
+  padding: 0.75rem 1rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  font-style: normal;
+  color: #0f172a;
   margin: 1rem 0;
+}
+
+.legal-document-body blockquote strong {
+  color: #064e3b;
 }
 
 .legal-document-body table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: auto;
   margin: 1.25rem 0;
-  font-size: 0.85rem;
+  font-size: 13px;
   overflow-x: auto;
   display: block;
 }
@@ -184,169 +242,163 @@ html, body {
 
 .legal-document-body th,
 .legal-document-body td {
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  padding: 0.6rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  padding: 8px 10px;
+  font-size: 13px;
   text-align: left;
   vertical-align: top;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .legal-document-body th {
-  background-color: rgba(30, 41, 59, 0.85);
-  color: #f8fafc;
+  background-color: #0f172a;
+  color: #ffffff;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
-.legal-document-body table.audit-matrix-table {
+.legal-document-body td {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+.legal-table-scroll-wrapper {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.legal-document-body table.audit-matrix-table,
+.legal-document-body .legal-table-scroll-wrapper > table {
   display: table !important;
   width: 100% !important;
-  min-width: 680px;
+  table-layout: auto;
   margin: 0 !important;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: 13px;
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 .legal-document-body table.audit-matrix-table th,
-.legal-document-body table.audit-matrix-table td {
-  padding: 0.65rem 0.75rem;
+.legal-document-body table.audit-matrix-table td,
+.legal-document-body .legal-table-scroll-wrapper > table th,
+.legal-document-body .legal-table-scroll-wrapper > table td {
+  padding: 8px 10px;
+  font-size: 13px;
   line-height: 1.5;
   vertical-align: top;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
-.legal-document-body table.audit-matrix-table th {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.legal-document-body table.audit-matrix-table th,
+.legal-document-body .legal-table-scroll-wrapper > table th {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   vertical-align: middle;
 }
 
 /* ==========================================================================
-   DYNAMIC THEME FORMATTING ENGINE PRESETS
+   DYNAMIC THEME FORMATTING ENGINE PRESETS (PAPER-FIRST HIGH-CONTRAST INK)
    ========================================================================== */
 
-/* 1. DEFAULT DARK THEME (Dark Slate, Amber Gold & High-Visibility White) */
-.legal-theme-default-dark {
-  background-color: #020617;
-  color: #cbd5e1;
+/* 1. DEFAULT DARK & 1b. DARK EMERALD — White Paper Sheet with Deep Judicial Ink */
+.legal-theme-default-dark,
+.legal-theme-dark-emerald {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  opacity: 1 !important;
 }
 
-.legal-theme-default-dark h1 {
-  color: #ffffff !important;
-  border-bottom: 2px solid rgba(245, 158, 11, 0.3) !important;
+.legal-theme-default-dark h1,
+.legal-theme-dark-emerald h1 {
+  color: #090d16 !important;
+  border-bottom: 2px solid #064e3b !important;
 }
 
-.legal-theme-default-dark h2 {
-  color: #fbbf24 !important; /* Sharp Amber / Gold */
+.legal-theme-default-dark h2,
+.legal-theme-dark-emerald h2 {
+  color: #064e3b !important;
+  border-bottom: 1px solid #cbd5e1 !important;
+  padding-bottom: 0.25rem;
 }
 
-.legal-theme-default-dark h3 {
-  color: #f1f5f9 !important;
+.legal-theme-default-dark h3,
+.legal-theme-dark-emerald h3 {
+  color: #090d16 !important;
 }
 
-.legal-theme-default-dark h4 {
-  color: #cbd5e1 !important;
+.legal-theme-default-dark h4,
+.legal-theme-dark-emerald h4 {
+  color: #1e293b !important;
 }
 
 .legal-theme-default-dark p,
-.legal-theme-default-dark li {
-  color: #cbd5e1 !important;
-}
-
-.legal-theme-default-dark hr {
-  border-color: rgba(148, 163, 184, 0.25) !important;
-}
-
-.legal-theme-default-dark blockquote {
-  border-left: 4px solid #f59e0b !important;
-  background: rgba(245, 158, 11, 0.07);
-  padding: 0.75rem 1rem;
-  border-radius: 0 0.5rem 0.5rem 0;
-  color: #e2e8f0 !important;
-}
-
-.legal-theme-default-dark blockquote strong {
-  color: #fbbf24 !important;
-}
-
-.legal-theme-default-dark table th {
-  background-color: #0f172a !important;
-  color: #f8fafc !important;
-  border-color: #334155 !important;
-}
-
-.legal-theme-default-dark table td {
-  border-color: #1e293b !important;
-  background-color: rgba(15, 23, 42, 0.4);
-}
-
-.legal-theme-default-dark table tr:nth-child(even) td {
-  background-color: rgba(30, 41, 59, 0.35);
-}
-
-/* 1b. DARK EMERALD THEME (Kabupaten Badung Health Eco-Slate & Emerald) */
-.legal-theme-dark-emerald {
-  background-color: #031513;
-  color: #cbd5e1;
-}
-
-.legal-theme-dark-emerald h1 {
-  color: #ffffff !important;
-  border-bottom: 2px solid rgba(16, 185, 129, 0.4) !important;
-}
-
-.legal-theme-dark-emerald h2 {
-  color: #34d399 !important; /* Emerald 400 */
-}
-
-.legal-theme-dark-emerald h3 {
-  color: #f1f5f9 !important;
-}
-
-.legal-theme-dark-emerald h4 {
-  color: #a7f3d0 !important;
-}
-
+.legal-theme-default-dark li,
+.legal-theme-default-dark ul,
+.legal-theme-default-dark ol,
 .legal-theme-dark-emerald p,
-.legal-theme-dark-emerald li {
-  color: #cbd5e1 !important;
+.legal-theme-dark-emerald li,
+.legal-theme-dark-emerald ul,
+.legal-theme-dark-emerald ol {
+  color: #0f172a !important;
+  opacity: 1 !important;
 }
 
+.legal-theme-default-dark strong,
+.legal-theme-dark-emerald strong {
+  color: #090d16 !important;
+  font-weight: 700 !important;
+}
+
+.legal-theme-default-dark hr,
 .legal-theme-dark-emerald hr {
-  border-color: rgba(16, 185, 129, 0.25) !important;
+  border-color: #cbd5e1 !important;
 }
 
+.legal-theme-default-dark blockquote,
 .legal-theme-dark-emerald blockquote {
-  border-left: 4px solid #10b981 !important;
-  background: rgba(16, 185, 129, 0.08);
+  border-left: 4px solid #064e3b !important;
+  background-color: #f8fafc !important;
   padding: 0.75rem 1rem;
   border-radius: 0 0.5rem 0.5rem 0;
-  color: #e2e8f0 !important;
+  color: #0f172a !important;
 }
 
+.legal-theme-default-dark blockquote strong,
 .legal-theme-dark-emerald blockquote strong {
-  color: #34d399 !important;
+  color: #064e3b !important;
 }
 
+.legal-theme-default-dark table th,
 .legal-theme-dark-emerald table th {
   background-color: #064e3b !important;
-  color: #f8fafc !important;
+  color: #ffffff !important;
   border-color: #047857 !important;
 }
 
+.legal-theme-default-dark table td,
 .legal-theme-dark-emerald table td {
-  border-color: #064e3b !important;
-  background-color: rgba(6, 78, 59, 0.2);
+  border-color: #cbd5e1 !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
 }
 
+.legal-theme-default-dark table tr:nth-child(even) td,
 .legal-theme-dark-emerald table tr:nth-child(even) td {
-  background-color: rgba(6, 78, 59, 0.35);
+  background-color: #f8fafc !important;
 }
 
-/* 2. LIGHT JUDICIAL THEME (High-contrast Off-White / Navy / Black Print-Ready) */
+/* 2. LIGHT JUDICIAL THEME (High-Contrast White / Navy / Black Print-Ready) */
 .legal-theme-light-judicial {
   background-color: #ffffff !important;
   color: #0f172a !important;
+  opacity: 1 !important;
 }
 
 .legal-theme-light-judicial h1 {
@@ -355,13 +407,13 @@ html, body {
 }
 
 .legal-theme-light-judicial h2 {
-  color: #1e3a8a !important; /* Deep Navy Blue */
+  color: #064e3b !important;
   border-bottom: 1px solid #cbd5e1 !important;
   padding-bottom: 0.25rem;
 }
 
 .legal-theme-light-judicial h3 {
-  color: #0f172a !important;
+  color: #090d16 !important;
   font-weight: 800 !important;
 }
 
@@ -371,13 +423,16 @@ html, body {
 }
 
 .legal-theme-light-judicial p,
-.legal-theme-light-judicial li {
-  color: #1e293b !important;
+.legal-theme-light-judicial li,
+.legal-theme-light-judicial ul,
+.legal-theme-light-judicial ol {
+  color: #0f172a !important;
+  opacity: 1 !important;
   line-height: 1.75 !important;
 }
 
 .legal-theme-light-judicial strong {
-  color: #000000 !important;
+  color: #090d16 !important;
   font-weight: 800 !important;
 }
 
@@ -387,7 +442,7 @@ html, body {
 }
 
 .legal-theme-light-judicial blockquote {
-  border-left: 4px solid #1e3a8a !important;
+  border-left: 4px solid #064e3b !important;
   background-color: #f1f5f9 !important;
   padding: 0.75rem 1rem;
   border-radius: 0 0.375rem 0.375rem 0;
@@ -396,11 +451,11 @@ html, body {
 }
 
 .legal-theme-light-judicial blockquote strong {
-  color: #1e3a8a !important;
+  color: #064e3b !important;
 }
 
 .legal-theme-light-judicial table th {
-  background-color: #1e293b !important;
+  background-color: #0f172a !important;
   color: #ffffff !important;
   border-color: #0f172a !important;
 }
@@ -408,73 +463,82 @@ html, body {
 .legal-theme-light-judicial table td {
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
-  background-color: #ffffff;
+  background-color: #ffffff !important;
 }
 
 .legal-theme-light-judicial table tr:nth-child(even) td {
   background-color: #f8fafc !important;
 }
 
-/* 3. AMBER-CRIMSON DARK & CRIMSON ALERT THEME (Legal Delicts, Sanctions & Gold Highlights) */
+/* 3. AMBER-CRIMSON THEME — White Paper Sheet with Deep Charcoal & Dark Judicial Amber Ink */
 .legal-theme-amber-crimson,
 .legal-theme-crimson-alert {
-  background-color: #0b0f19 !important;
-  color: #f8fafc !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  opacity: 1 !important;
 }
 
 .legal-theme-amber-crimson h1,
 .legal-theme-crimson-alert h1 {
-  color: #ffffff !important;
-  border-bottom: 2px solid #e11d48 !important;
+  color: #090d16 !important;
+  border-bottom: 2px solid #92400e !important;
 }
 
 .legal-theme-amber-crimson h2,
 .legal-theme-crimson-alert h2 {
-  color: #fbbf24 !important; /* Gold highlight */
+  color: #92400e !important;
+  border-bottom: 1px solid #fde68a !important;
+  padding-bottom: 0.25rem;
 }
 
 .legal-theme-amber-crimson h3,
 .legal-theme-crimson-alert h3 {
-  color: #fda4af !important;
+  color: #090d16 !important;
 }
 
 .legal-theme-amber-crimson h4,
 .legal-theme-crimson-alert h4 {
-  color: #fecdd3 !important;
+  color: #1e293b !important;
 }
 
 .legal-theme-amber-crimson p,
 .legal-theme-amber-crimson li,
+.legal-theme-amber-crimson ul,
+.legal-theme-amber-crimson ol,
 .legal-theme-crimson-alert p,
-.legal-theme-crimson-alert li {
-  color: #e2e8f0 !important;
+.legal-theme-crimson-alert li,
+.legal-theme-crimson-alert ul,
+.legal-theme-crimson-alert ol {
+  color: #0f172a !important;
+  opacity: 1 !important;
 }
 
 .legal-theme-amber-crimson strong,
 .legal-theme-crimson-alert strong {
-  color: #ffffff !important;
+  color: #090d16 !important;
+  font-weight: 700 !important;
 }
 
 .legal-theme-amber-crimson hr,
 .legal-theme-crimson-alert hr {
-  border-color: rgba(225, 29, 72, 0.35) !important;
+  border-color: #e2e8f0 !important;
 }
 
 .legal-theme-amber-crimson blockquote,
 .legal-theme-crimson-alert blockquote {
-  border-left: 4px solid #e11d48 !important;
-  background: rgba(225, 29, 72, 0.14) !important;
+  border-left: 4px solid #92400e !important;
+  background-color: #fffbeb !important;
   padding: 0.85rem 1.15rem;
   border-radius: 0 0.5rem 0.5rem 0;
-  color: #ffe4e6 !important;
-  border-top: 1px solid rgba(225, 29, 72, 0.25);
-  border-bottom: 1px solid rgba(225, 29, 72, 0.25);
-  border-right: 1px solid rgba(225, 29, 72, 0.25);
+  color: #0f172a !important;
+  border-top: 1px solid #fde68a;
+  border-bottom: 1px solid #fde68a;
+  border-right: 1px solid #fde68a;
 }
 
 .legal-theme-amber-crimson blockquote strong,
 .legal-theme-crimson-alert blockquote strong {
-  color: #fbbf24 !important;
+  color: #92400e !important;
 }
 
 .legal-theme-amber-crimson table th,
@@ -486,14 +550,14 @@ html, body {
 
 .legal-theme-amber-crimson table td,
 .legal-theme-crimson-alert table td {
-  border-color: #3b2836 !important;
-  background-color: rgba(21, 26, 39, 0.75);
-  color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 .legal-theme-amber-crimson table tr:nth-child(even) td,
 .legal-theme-crimson-alert table tr:nth-child(even) td {
-  background-color: rgba(76, 5, 25, 0.3) !important;
+  background-color: #fff1f2 !important;
 }
 
 /* Universal Alert Blockquote Highlight in any theme */
@@ -501,9 +565,11 @@ html, body {
 .legal-document-body blockquote:has(strong:contains("SANKSI")),
 .legal-document-body blockquote:has(strong:contains("CRIMSON ALERT")),
 .legal-document-body blockquote:has(strong:contains("ALERT")) {
-  border-left: 4px solid #dc2626 !important;
-  background-color: rgba(220, 38, 38, 0.12) !important;
+  border-left: 4px solid #b91c1c !important;
+  background-color: #fef2f2 !important;
+  color: #0f172a !important;
 }
+
 
 /* Print styling */
 @media print {

@@ -17,9 +17,16 @@ import {
   ChevronDown,
   Loader2,
   Palette,
+  Braces,
+  FileType,
 } from 'lucide-react';
 import { DocumentTab, ParsedLegalBundle, ReferenceFileInfo, VisualTheme } from '../types';
-import { exportToPdf, exportToDocx } from '../utils/documentExporter';
+import {
+  exportToPdf,
+  exportToDocx,
+  exportToPlainText,
+  exportToStructuredJson,
+} from '../utils/documentExporter';
 import { SideBySideCompareView } from './SideBySideCompareView';
 import { ComplianceChecklist } from './ComplianceChecklist';
 import { useAppTheme } from '../context/ThemeContext';
@@ -49,6 +56,8 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const [isExportingTxt, setIsExportingTxt] = useState(false);
+  const [isExportingJson, setIsExportingJson] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [exportSuccessMsg, setExportSuccessMsg] = useState<string | null>(null);
 
@@ -196,6 +205,97 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
   // Quick export active tab to DOCX
   const handleExportDocx = () => {
     handleExportDraftDocx(activeTab);
+  };
+
+  // Handle Export active tab to Plain Text (.txt)
+  const handleExportPlainText = async (category: DocumentTab = activeTab) => {
+    const contentToExport =
+      category === 'draft_regulasi'
+        ? bundle.draftRegulasi || bundle.raw || ''
+        : category === 'naskah_akademik'
+        ? bundle.naskahAkademik || bundle.raw || ''
+        : category === 'penjelasan_akademis'
+        ? bundle.penjelasanAkademis || bundle.raw || ''
+        : bundle.raw || '';
+
+    if (!contentToExport.trim()) return;
+    setIsExportingTxt(true);
+    setIsExportMenuOpen(false);
+    try {
+      const sanitizedTitle = (bundle.title || 'Legal_Draft_Kesehatan')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 40);
+      const tabSuffix = category === 'bundle' ? 'Bundle_3in1' : category;
+      await exportToPlainText(contentToExport, {
+        filename: `${sanitizedTitle}_${tabSuffix}.txt`,
+        title: bundle.title,
+        documentCategory: category,
+        headerTitle: bundle.title || 'RANCANGAN PRODUK HUKUM DAERAH',
+        headerSubtitle: 'ADHI LEXIA — Standar Pembentukan Peraturan Perundang-undangan (JDIH)',
+        headerBasis: 'UU No. 12/2011 jo. UU No. 13/2022 • UU No. 17/2023 • PP No. 28/2024',
+      });
+      setExportSuccessMsg('Dokumen berhasil diunduh sebagai berkas Plain Text (.txt)!');
+      setTimeout(() => setExportSuccessMsg(null), 3500);
+    } catch (err) {
+      console.error('Gagal mengekspor TXT:', err);
+      alert('Terjadi kesalahan saat membuat file Plain Text (.txt).');
+    } finally {
+      setIsExportingTxt(false);
+    }
+  };
+
+  // Handle Export active tab / bundle to Structured JSON (.json)
+  const handleExportStructuredJson = async (category: DocumentTab = activeTab) => {
+    const contentToExport =
+      category === 'draft_regulasi'
+        ? bundle.draftRegulasi || bundle.raw || ''
+        : category === 'naskah_akademik'
+        ? bundle.naskahAkademik || bundle.raw || ''
+        : category === 'penjelasan_akademis'
+        ? bundle.penjelasanAkademis || bundle.raw || ''
+        : bundle.raw || '';
+
+    if (!contentToExport.trim()) return;
+    setIsExportingJson(true);
+    setIsExportMenuOpen(false);
+    try {
+      const sanitizedTitle = (bundle.title || 'Legal_Draft_Kesehatan')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 40);
+      const tabSuffix = category === 'bundle' ? 'Bundle_3in1' : category;
+      await exportToStructuredJson(contentToExport, {
+        filename: `${sanitizedTitle}_${tabSuffix}.json`,
+        title: bundle.title,
+        documentCategory: category,
+        subType: bundle.themeMetadata?.document_type,
+        modelUsed: bundle.modelUsed,
+        theme: activeTheme,
+        metadata: {
+          command,
+          jurisdiction: bundle.themeMetadata?.jurisdiction,
+          suggestedTheme: bundle.themeMetadata?.suggested_theme,
+          hasEmpiricalReference: Boolean(referenceFile),
+          empiricalFileName: referenceFile?.name,
+          hasStatutoryReference: Boolean(statutoryFile),
+          statutoryFileName: statutoryFile?.name,
+        },
+        bundleParts:
+          category === 'bundle'
+            ? {
+                naskahAkademik: bundle.naskahAkademik,
+                draftRegulasi: bundle.draftRegulasi,
+                penjelasanAkademis: bundle.penjelasanAkademis,
+              }
+            : undefined,
+      });
+      setExportSuccessMsg('Dokumen berhasil diunduh sebagai data Structured JSON (.json)!');
+      setTimeout(() => setExportSuccessMsg(null), 3500);
+    } catch (err) {
+      console.error('Gagal mengekspor JSON:', err);
+      alert('Terjadi kesalahan saat membuat file Structured JSON (.json).');
+    } finally {
+      setIsExportingJson(false);
+    }
   };
 
   // Print function
@@ -551,7 +651,7 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
 
                   <div className="my-1.5 border-t border-slate-800" />
 
-                  {/* Alternative Format: PDF */}
+                  {/* Alternative Formats: PDF, Plain Text (.txt), Structured JSON (.json) */}
                   <button
                     id="export-option-pdf"
                     onClick={() => {
@@ -566,6 +666,32 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
                       <span className="font-semibold">Unduh Versi Cetak Resmi (.pdf)</span>
                     </div>
                     <span className="text-[10px] text-slate-500">Kop & Halaman JDIH</span>
+                  </button>
+
+                  <button
+                    id="export-option-txt"
+                    onClick={() => handleExportPlainText(activeTab)}
+                    disabled={isExportingTxt}
+                    className="w-full text-left p-2 mt-1 rounded-xl hover:bg-emerald-950/40 transition-all flex items-center justify-between text-xs text-emerald-300 hover:text-emerald-200 cursor-pointer border border-transparent hover:border-emerald-800/40"
+                  >
+                    <div className="flex items-center gap-2">
+                      <FileType className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="font-semibold">Unduh Teks Polos (.txt)</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500">Plain Text UTF-8</span>
+                  </button>
+
+                  <button
+                    id="export-option-json"
+                    onClick={() => handleExportStructuredJson(activeTab)}
+                    disabled={isExportingJson}
+                    className="w-full text-left p-2 mt-1 rounded-xl hover:bg-amber-950/40 transition-all flex items-center justify-between text-xs text-amber-300 hover:text-amber-200 cursor-pointer border border-transparent hover:border-amber-800/40"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Braces className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="font-semibold">Unduh Data Terstruktur (.json)</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500">Skema Pasal &amp; Metadata</span>
                   </button>
                 </div>
               )}
@@ -780,7 +906,7 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
               <button
                 onClick={handleExportDocx}
                 disabled={isExportingDocx}
-                className="px-3 py-1.5 rounded-lg bg-blue-950 hover:bg-blue-900 text-blue-200 hover:text-white border border-blue-700/50 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-blue-950 hover:bg-blue-900 text-blue-200 hover:text-white border border-blue-700/50 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50 whitespace-nowrap shrink-0"
                 title="Unduh berkas fisik format Microsoft Word (.docx)"
               >
                 {isExportingDocx ? (
@@ -789,6 +915,44 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
                   <Download className="w-3.5 h-3.5 text-blue-400" />
                 )}
                 <span>{isExportingDocx ? 'Membuat DOCX...' : 'Unduh .DOCX'}</span>
+              </button>
+
+              {/* Export Plain Text (.TXT) Button */}
+              <button
+                onClick={() => handleExportPlainText(activeTab)}
+                disabled={isExportingTxt}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50 whitespace-nowrap shrink-0 ${
+                  isLight
+                    ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : 'bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border-emerald-700/50'
+                }`}
+                title="Unduh sebagai Teks Polos (.txt)"
+              >
+                {isExportingTxt ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileType className="w-3.5 h-3.5" />
+                )}
+                <span>{isExportingTxt ? 'TXT...' : '.TXT'}</span>
+              </button>
+
+              {/* Export Structured JSON (.JSON) Button */}
+              <button
+                onClick={() => handleExportStructuredJson(activeTab)}
+                disabled={isExportingJson}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50 whitespace-nowrap shrink-0 ${
+                  isLight
+                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                    : 'bg-amber-950/80 hover:bg-amber-900 text-amber-200 border-amber-700/50'
+                }`}
+                title="Unduh sebagai Data Terstruktur JSON (.json)"
+              >
+                {isExportingJson ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Braces className="w-3.5 h-3.5" />
+                )}
+                <span>{isExportingJson ? 'JSON...' : '.JSON'}</span>
               </button>
             </div>
           </div>
@@ -822,101 +986,73 @@ export const DocumentWorkspace: React.FC<DocumentWorkspaceProps> = ({
             onTabChange={setActiveTab}
             onExportPdf={handleExportPdf}
             onExportDocx={handleExportDocx}
+            onExportTxt={() => handleExportPlainText(activeTab)}
+            onExportJson={() => handleExportStructuredJson(activeTab)}
             isExportingPdf={isExportingPdf}
             isExportingDocx={isExportingDocx}
+            isExportingTxt={isExportingTxt}
+            isExportingJson={isExportingJson}
             theme={activeTheme}
             onThemeChange={setActiveTheme}
           />
         </div>
       ) : (
         /* Official Legal Document Canvas (Single Column) */
-        <div className={`overflow-y-auto p-6 sm:p-10 ${isFullscreen ? 'h-[calc(100vh-140px)]' : 'max-h-[850px]'}`}>
-          <div
-            className={`max-w-4xl mx-auto rounded-xl p-8 sm:p-12 shadow-2xl transition-colors duration-200 ${
-              activeTheme === 'light-judicial'
-                ? 'bg-white border border-slate-300 text-slate-900 shadow-xl'
-                : activeTheme === 'amber-crimson'
-                ? 'bg-[#0b0f19] border border-rose-900/60 text-rose-50 shadow-2xl shadow-rose-950/40'
-                : 'bg-slate-950 border border-slate-800/80 text-slate-200 shadow-2xl'
-            }`}
-          >
+        <div
+          className={`overflow-y-auto p-6 sm:p-10 transition-colors duration-200 ${
+            isFullscreen ? 'h-[calc(100vh-140px)]' : 'max-h-[850px]'
+          } ${
+            activeTheme === 'light-judicial'
+              ? 'bg-slate-100/80'
+              : activeTheme === 'amber-crimson'
+              ? 'bg-[#0b0f19]'
+              : 'bg-slate-950/70'
+          }`}
+        >
+          <div className="max-w-4xl mx-auto rounded-xl p-8 sm:p-12 bg-white border border-slate-300 text-[#0F172A] shadow-xl transition-colors duration-200">
             {/* Formal JDIH Document Kop */}
-            <div
-              className={`text-center pb-6 mb-8 border-b ${
-                activeTheme === 'light-judicial'
-                  ? 'border-slate-300'
-                  : activeTheme === 'amber-crimson'
-                  ? 'border-rose-900/60'
-                  : 'border-slate-800'
-              }`}
-            >
+            <div className="text-center pb-6 mb-8 border-b-2 border-slate-300">
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2.5 ${
-                  activeTheme === 'light-judicial'
-                    ? 'bg-emerald-50 border border-emerald-400'
-                    : activeTheme === 'amber-crimson'
-                    ? 'bg-rose-950/80 border border-rose-500/50'
-                    : 'bg-amber-950/60 border border-amber-500/40'
+                  activeTheme === 'amber-crimson'
+                    ? 'bg-amber-50 border border-amber-400'
+                    : 'bg-emerald-50 border border-emerald-400'
                 }`}
               >
                 <Scale
                   className={`w-5 h-5 ${
-                    activeTheme === 'light-judicial'
-                      ? 'text-emerald-800'
-                      : activeTheme === 'amber-crimson'
-                      ? 'text-rose-400'
-                      : 'text-amber-300'
+                    activeTheme === 'amber-crimson' ? 'text-[#92400E]' : 'text-[#064E3B]'
                   }`}
                 />
               </div>
               <h2
-                className={`text-base sm:text-lg font-bold tracking-widest uppercase ${
-                  activeTheme === 'light-judicial' ? 'text-slate-900' : 'text-slate-100'
-                }`}
+                className="text-base sm:text-lg font-bold tracking-widest uppercase text-[#090D16]"
                 style={{ fontFamily: "'Cinzel', serif" }}
               >
                 REPUBLIK INDONESIA
               </h2>
               <p
-                className={`text-xs font-semibold tracking-wider uppercase mt-0.5 ${
-                  activeTheme === 'light-judicial'
-                    ? 'text-emerald-800'
-                    : activeTheme === 'amber-crimson'
-                    ? 'text-amber-400'
-                    : 'text-amber-400'
+                className={`text-xs font-bold tracking-wider uppercase mt-0.5 ${
+                  activeTheme === 'amber-crimson' ? 'text-[#92400E]' : 'text-[#064E3B]'
                 }`}
               >
-                ADHI LEGAL DRAFTING SYSTEM - SEKTOR KESEHATAN DAERAH
+                ADHI LEXIA — ADHI LEGAL EXPERT &amp; INTELLIGENCE ASSISTANT
               </p>
-              <p
-                className={`text-[11px] mt-1 italic font-serif ${
-                  activeTheme === 'light-judicial' ? 'text-slate-600' : 'text-slate-400'
-                }`}
-              >
+              <p className="text-[11px] mt-1 italic font-serif text-[#1E293B]">
                 Format Standar Baku Pembentukan Peraturan Perundang-undangan (UU No. 12/2011 jo. UU No. 13/2022, UU No. 17/2023, PP No. 28/2024)
               </p>
             </div>
 
-            {/* Markdown Content with Indonesian Legal Typography & Dynamic Theme Engine */}
+            {/* Markdown Content with Indonesian Legal Typography — Locked White Paper & High-Contrast Dark Ink */}
             <div
-              className={`legal-document-body legal-theme-${activeTheme} prose ${
-                activeTheme === 'light-judicial' ? 'prose-slate' : 'prose-invert'
-              } max-w-none leading-relaxed font-serif text-[15px]`}
+              className={`legal-document-body legal-theme-${activeTheme} max-w-none leading-relaxed font-serif text-[15px] text-[#0F172A]`}
             >
               <ReactMarkdown>{cleanDisplayContent}</ReactMarkdown>
             </div>
 
             {/* Footer of legal page */}
-            <div
-              className={`mt-12 pt-6 border-t flex flex-col sm:flex-row items-center justify-between text-[11px] font-sans gap-2 ${
-                activeTheme === 'light-judicial'
-                  ? 'border-slate-300 text-slate-600'
-                  : activeTheme === 'amber-crimson'
-                  ? 'border-rose-950 text-rose-300/80'
-                  : 'border-slate-800/80 text-slate-500'
-              }`}
-            >
-              <span>Dihasilkan secara otomatis oleh ADHI LEGAL DRAFTING SYSTEM ({bundle.modelUsed || 'gemini-3.8-flash'})</span>
+            <div className="mt-12 pt-6 border-t border-slate-300 flex flex-col sm:flex-row items-center justify-between text-[11px] font-sans gap-2 text-[#1E293B]">
+              <span>Dihasilkan secara otomatis oleh ADHI LEXIA ({bundle.modelUsed || 'gemini-3.5-flash-lite'})</span>
               <span>Standar JDIH Terverifikasi • Bebas Ambiguitas Implementasi</span>
             </div>
           </div>

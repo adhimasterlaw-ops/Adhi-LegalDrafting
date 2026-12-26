@@ -19,6 +19,8 @@ import {
   ChevronUp,
   Loader2,
   Palette,
+  FileType,
+  Braces,
 } from 'lucide-react';
 import { ParsedLegalBundle, DocumentTab, ReferenceFileInfo, VisualTheme } from '../types';
 import { useAppTheme } from '../context/ThemeContext';
@@ -32,8 +34,12 @@ interface SideBySideCompareViewProps {
   onTabChange: (tab: DocumentTab) => void;
   onExportPdf: () => void;
   onExportDocx: () => void;
+  onExportTxt?: () => void;
+  onExportJson?: () => void;
   isExportingPdf: boolean;
   isExportingDocx: boolean;
+  isExportingTxt?: boolean;
+  isExportingJson?: boolean;
   theme?: VisualTheme;
   onThemeChange?: (theme: VisualTheme) => void;
 }
@@ -47,8 +53,12 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
   onTabChange,
   onExportPdf,
   onExportDocx,
+  onExportTxt,
+  onExportJson,
   isExportingPdf,
   isExportingDocx,
+  isExportingTxt = false,
+  isExportingJson = false,
   theme,
   onThemeChange,
 }) => {
@@ -355,20 +365,32 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
             {statutoryFile && (
               <div
                 className={`p-3 rounded-lg border space-y-2 ${
-                  isLight
-                    ? 'bg-emerald-50/70 border-emerald-300'
+                  effectiveTheme === 'light-judicial' || isLight
+                    ? 'bg-emerald-50/70 border-emerald-300 text-slate-900'
+                    : effectiveTheme === 'amber-crimson'
+                    ? 'bg-[#151A27]/80 border-[#3B2836]'
                     : 'bg-slate-900/80 border-emerald-500/30'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className={`flex items-center gap-1.5 font-bold text-[11px] ${isLight ? 'text-emerald-800' : 'text-emerald-300'}`}>
-                    <ShieldCheck className={`w-3.5 h-3.5 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`} />
+                  <div
+                    className={`flex items-center gap-1.5 font-bold text-[11px] ${
+                      effectiveTheme === 'light-judicial' || isLight ? 'text-emerald-800' : 'text-emerald-300'
+                    }`}
+                  >
+                    <ShieldCheck
+                      className={`w-3.5 h-3.5 ${
+                        effectiveTheme === 'light-judicial' || isLight ? 'text-emerald-700' : 'text-emerald-400'
+                      }`}
+                    />
                     <span>Standar Yuridis Baru (Amandemen Dinamis)</span>
                   </div>
                   <button
                     onClick={() => setShowStatutoryPreview(!showStatutoryPreview)}
                     className={`text-[10px] flex items-center gap-0.5 cursor-pointer ${
-                      isLight ? 'text-slate-600 hover:text-slate-900' : 'text-slate-400 hover:text-slate-200'
+                      effectiveTheme === 'light-judicial' || isLight
+                        ? 'text-slate-600 hover:text-slate-900'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <span>{showStatutoryPreview ? 'Sembunyikan' : 'Lihat'}</span>
@@ -376,14 +398,18 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
                   </button>
                 </div>
 
-                <div className={`text-[11px] ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+                <div
+                  className={`text-[11px] ${
+                    effectiveTheme === 'light-judicial' || isLight ? 'text-slate-700' : 'text-slate-300'
+                  }`}
+                >
                   <strong>Berkas:</strong> {statutoryFile.name} ({(statutoryFile.size / 1024).toFixed(1)} KB)
                 </div>
 
                 {showStatutoryPreview && statutoryFile.rawTextPreview && (
                   <div
                     className={`mt-2 p-2.5 rounded border max-h-48 overflow-y-auto font-mono text-[10px] whitespace-pre-wrap leading-relaxed ${
-                      isLight
+                      effectiveTheme === 'light-judicial' || isLight
                         ? 'bg-white border-emerald-200 text-slate-800'
                         : 'bg-slate-950 border-emerald-950 text-emerald-200/90'
                     }`}
@@ -398,22 +424,32 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
             {referenceFile && (
               <div
                 className={`p-3 rounded-lg border space-y-2 ${
-                  isLight
-                    ? 'bg-slate-50 border-slate-300'
+                  effectiveTheme === 'light-judicial' || isLight
+                    ? 'bg-slate-50 border-slate-300 text-slate-900'
                     : effectiveTheme === 'amber-crimson'
                     ? 'bg-[#151A27]/80 border-[#3B2836]'
                     : 'bg-slate-900/60 border-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className={`flex items-center gap-1.5 font-bold text-[11px] ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
-                    <Database className={`w-3.5 h-3.5 ${isLight ? 'text-emerald-700' : 'text-amber-400'}`} />
+                  <div
+                    className={`flex items-center gap-1.5 font-bold text-[11px] ${
+                      effectiveTheme === 'light-judicial' || isLight ? 'text-slate-900' : 'text-slate-200'
+                    }`}
+                  >
+                    <Database
+                      className={`w-3.5 h-3.5 ${
+                        effectiveTheme === 'light-judicial' || isLight ? 'text-emerald-700' : 'text-amber-400'
+                      }`}
+                    />
                     <span>File Referensi Empiris Terlampir</span>
                   </div>
                   <button
                     onClick={() => setShowDatasetPreview(!showDatasetPreview)}
                     className={`text-[10px] flex items-center gap-0.5 cursor-pointer ${
-                      isLight ? 'text-slate-600 hover:text-slate-900' : 'text-slate-400 hover:text-slate-200'
+                      effectiveTheme === 'light-judicial' || isLight
+                        ? 'text-slate-600 hover:text-slate-900'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <span>{showDatasetPreview ? 'Sembunyikan' : 'Lihat Data'}</span>
@@ -421,14 +457,18 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
                   </button>
                 </div>
 
-                <div className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                <div
+                  className={`text-[11px] ${
+                    effectiveTheme === 'light-judicial' || isLight ? 'text-slate-600' : 'text-slate-400'
+                  }`}
+                >
                   <strong>Nama:</strong> {referenceFile.name} ({(referenceFile.size / 1024).toFixed(1)} KB)
                 </div>
 
                 {showDatasetPreview && referenceFile.rawTextPreview && (
                   <div
                     className={`mt-2 p-2.5 rounded border max-h-56 overflow-y-auto font-mono text-[10px] whitespace-pre-wrap leading-relaxed ${
-                      isLight
+                      effectiveTheme === 'light-judicial' || isLight
                         ? 'bg-white border-slate-300 text-slate-700'
                         : 'bg-slate-950 border-slate-800 text-slate-400'
                     }`}
@@ -571,7 +611,7 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
               <button
                 onClick={onExportDocx}
                 disabled={isExportingDocx}
-                className={`px-2 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`px-2 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 ${
                   isLight
                     ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-600'
                     : effectiveTheme === 'amber-crimson'
@@ -587,6 +627,46 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
                 )}
                 <span>DOCX</span>
               </button>
+
+              {onExportTxt && (
+                <button
+                  onClick={onExportTxt}
+                  disabled={isExportingTxt}
+                  className={`px-2 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 ${
+                    isLight
+                      ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                      : 'bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border-emerald-700/40'
+                  }`}
+                  title="Unduh sebagai Teks Polos (.txt)"
+                >
+                  {isExportingTxt ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <FileType className="w-3 h-3" />
+                  )}
+                  <span>TXT</span>
+                </button>
+              )}
+
+              {onExportJson && (
+                <button
+                  onClick={onExportJson}
+                  disabled={isExportingJson}
+                  className={`px-2 py-1 rounded border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 ${
+                    isLight
+                      ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                      : 'bg-amber-950/80 hover:bg-amber-900 text-amber-200 border-amber-700/40'
+                  }`}
+                  title="Unduh sebagai Structured JSON (.json)"
+                >
+                  {isExportingJson ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Braces className="w-3 h-3" />
+                  )}
+                  <span>JSON</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -682,70 +762,51 @@ export const SideBySideCompareView: React.FC<SideBySideCompareViewProps> = ({
 
           {/* Scrollable Legal Document Preview */}
           <div
-            className={`p-4 sm:p-6 overflow-y-auto max-h-[750px] font-serif leading-relaxed transition-colors duration-200 ${
+            className={`p-3 sm:p-5 overflow-y-auto max-h-[750px] transition-colors duration-200 ${
               effectiveTheme === 'light-judicial'
-                ? 'bg-white text-slate-900'
+                ? 'bg-slate-100/80'
                 : effectiveTheme === 'amber-crimson'
-                ? 'bg-[#0b0f19] text-rose-50'
-                : 'bg-slate-950 text-slate-200'
+                ? 'bg-[#0b0f19]'
+                : 'bg-slate-950/70'
             }`}
           >
-            {/* Legal Document Kop Minimalis */}
-            <div
-              className={`text-center pb-4 mb-5 border-b ${
-                effectiveTheme === 'light-judicial'
-                  ? 'border-slate-300'
-                  : effectiveTheme === 'amber-crimson'
-                  ? 'border-rose-900/60'
-                  : 'border-slate-800/80'
-              }`}
-            >
-              <div
-                className={`w-7 h-7 rounded-lg flex items-center justify-center mx-auto mb-1.5 ${
-                  effectiveTheme === 'light-judicial'
-                    ? 'bg-emerald-50 border border-emerald-300 text-emerald-800'
-                    : effectiveTheme === 'amber-crimson'
-                    ? 'bg-rose-950/80 border border-rose-500/50 text-rose-400'
-                    : 'bg-amber-950/60 border border-amber-500/40 text-amber-300'
-                }`}
-              >
-                <Scale className="w-3.5 h-3.5" />
+            {/* Always-White Paper Sheet */}
+            <div className="bg-white text-[#0F172A] rounded-xl border border-slate-300 shadow-md p-5 sm:p-7 font-serif leading-relaxed">
+              {/* Legal Document Kop Minimalis */}
+              <div className="text-center pb-4 mb-5 border-b border-slate-300">
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center mx-auto mb-1.5 ${
+                    effectiveTheme === 'amber-crimson'
+                      ? 'bg-amber-50 border border-amber-300 text-[#92400E]'
+                      : 'bg-emerald-50 border border-emerald-300 text-[#064E3B]'
+                  }`}
+                >
+                  <Scale className="w-3.5 h-3.5" />
+                </div>
+                <h4
+                  className="text-xs font-bold tracking-wider uppercase text-[#090D16]"
+                  style={{ fontFamily: "'Cinzel', serif" }}
+                >
+                  REPUBLIK INDONESIA
+                </h4>
+                <p
+                  className={`text-[10px] font-bold uppercase ${
+                    effectiveTheme === 'amber-crimson' ? 'text-[#92400E]' : 'text-[#064E3B]'
+                  }`}
+                >
+                  {bundle.title || 'DRAFT REGULASI KESEHATAN DAERAH'}
+                </p>
+                <p className="text-[9px] italic text-[#1E293B]">
+                  UU 12/2011 jo. UU 13/2022 • UU 17/2023 • PP 28/2024
+                </p>
               </div>
-              <h4
-                className={`text-xs font-bold tracking-wider uppercase ${
-                  effectiveTheme === 'light-judicial' ? 'text-slate-900' : 'text-slate-100'
-                }`}
-                style={{ fontFamily: "'Cinzel', serif" }}
-              >
-                REPUBLIK INDONESIA
-              </h4>
-              <p
-                className={`text-[10px] font-semibold uppercase ${
-                  effectiveTheme === 'light-judicial'
-                    ? 'text-emerald-800'
-                    : effectiveTheme === 'amber-crimson'
-                    ? 'text-amber-400'
-                    : 'text-amber-400'
-                }`}
-              >
-                {bundle.title || 'DRAFT REGULASI KESEHATAN DAERAH'}
-              </p>
-              <p
-                className={`text-[9px] italic ${
-                  effectiveTheme === 'light-judicial' ? 'text-slate-500' : 'text-slate-400'
-                }`}
-              >
-                UU 12/2011 jo. UU 13/2022 • UU 17/2023 • PP 28/2024
-              </p>
-            </div>
 
-            {/* Rendered Markdown with Dynamic Theme */}
-            <div
-              className={`legal-document-body legal-theme-${effectiveTheme} prose ${
-                effectiveTheme === 'light-judicial' ? 'prose-slate' : 'prose-invert'
-              } max-w-none leading-relaxed text-[13.5px]`}
-            >
-              <ReactMarkdown>{cleanDraftContent}</ReactMarkdown>
+              {/* Rendered Markdown — High-Contrast Print Ink */}
+              <div
+                className={`legal-document-body legal-theme-${effectiveTheme} max-w-none leading-relaxed text-[13.5px] text-[#0F172A]`}
+              >
+                <ReactMarkdown>{cleanDraftContent}</ReactMarkdown>
+              </div>
             </div>
           </div>
         </div>

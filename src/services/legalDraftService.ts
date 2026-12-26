@@ -35,7 +35,7 @@ export function parseLegalBundle(markdown: string, modelUsed?: string): ParsedLe
   if (!markdown) {
     return {
       raw: '',
-      title: 'ADHI LEGAL DRAFTING SYSTEM',
+      title: 'ADHI LEXIA',
       naskahAkademik: '',
       draftRegulasi: '',
       penjelasanAkademis: '',

@@ -5,6 +5,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { LegalHeader } from './components/LegalHeader';
+import { DashboardSidebar } from './components/DashboardSidebar';
+import { LandingPage } from './components/LandingPage';
+import { PanduanPenggunaanModal } from './components/PanduanPenggunaanModal';
 import { PromptDraftingBox } from './components/PromptDraftingBox';
 import { StatutoryUploadCard } from './components/StatutoryUploadCard';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
@@ -13,6 +16,7 @@ import { LegislativeDraftAnalyzer } from './components/analyzer/LegislativeDraft
 import { LegalOpinionWorkspace } from './components/legal-opinion/LegalOpinionWorkspace';
 import { TelaahanStafWorkspace } from './components/telaahan-staf/TelaahanStafWorkspace';
 import { PustakaRegulasiWorkspace } from './components/pustaka-regulasi/PustakaRegulasiWorkspace';
+import { LegalConsultationRoomWorkspace } from './components/consultation-room/LegalConsultationRoomWorkspace';
 import {
   ReferenceFileInfo,
   ParsedLegalBundle,
@@ -21,6 +25,7 @@ import {
   PustakaBridgePayload,
   PustakaBridgeTarget,
   PustakaRegulationItem,
+  ConsultationBridgePayload,
 } from './types';
 import { requestLegalDraft, parseLegalBundle } from './services/legalDraftService';
 import {
@@ -34,7 +39,11 @@ import { useAppTheme } from './context/ThemeContext';
 
 export default function App() {
   const { theme, isLight } = useAppTheme();
-  const [activeSection, setActiveSection] = useState<AppNavSection>('drafting');
+  const [viewMode, setViewMode] = useState<'landing' | 'workspace'>('landing');
+  const [activeSection, setActiveSection] = useState<AppNavSection>('consultation-room');
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
   const [command, setCommand] = useState<string>(SAMPLE_LEGAL_PROMPTS[0].prompt);
   const [documentType, setDocumentType] = useState<DocumentTypeValue>('Perbup');
   const [referenceFile, setReferenceFile] = useState<ReferenceFileInfo | null>(null);
@@ -43,14 +52,21 @@ export default function App() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [progressStep, setProgressStep] = useState<string>('');
   const [legalBundle, setLegalBundle] = useState<ParsedLegalBundle>(() =>
-    parseLegalBundle(BENCHMARK_BADUNG_LEGAL_BUNDLE, 'ADHI Legislative Engine (Standar Emas JDIH)')
+    parseLegalBundle(BENCHMARK_BADUNG_LEGAL_BUNDLE, 'ADHI LEXIA Engine (Standar Emas JDIH)')
   );
   const [isCodeManualOpen, setIsCodeManualOpen] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [currentModel, setCurrentModel] = useState<string>('ADHI Legislative Engine (Standar Emas JDIH)');
+  const [currentModel, setCurrentModel] = useState<string>('ADHI LEXIA Engine (Standar Emas JDIH)');
   const [analyzerBridge, setAnalyzerBridge] = useState<PustakaBridgePayload | null>(null);
   const [opinionBridge, setOpinionBridge] = useState<PustakaBridgePayload | null>(null);
   const [telaahanBridge, setTelaahanBridge] = useState<PustakaBridgePayload | null>(null);
+  const [consultationBridge, setConsultationBridge] = useState<ConsultationBridgePayload | null>(null);
+
+  const handleEnterWorkspace = (targetSection?: AppNavSection) => {
+    setActiveSection(targetSection ?? 'consultation-room');
+    setViewMode('workspace');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleSendRegulationAsReference = (
     target: PustakaBridgeTarget,
@@ -99,6 +115,12 @@ export default function App() {
 
     setTelaahanBridge(payload);
     setActiveSection('telaahan-staf');
+  };
+
+  const handleForwardFromConsultationRoom = (payload: ConsultationBridgePayload) => {
+    setConsultationBridge(payload);
+    setActiveSection(payload.target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Inisialisasi awal dengan data empiris Kabupaten Badung agar aplikasi langsung siap dicoba
@@ -195,7 +217,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
+      className={`min-h-screen font-sans transition-colors duration-200 ${
         isLight
           ? 'bg-[#FAFAFA] text-slate-900 selection:bg-emerald-500/20 selection:text-emerald-900'
           : theme === 'amber-crimson'
@@ -203,21 +225,46 @@ export default function App() {
           : 'bg-[#0F172A] text-slate-100 selection:bg-amber-500/30 selection:text-amber-200'
       }`}
     >
-      {/* Header Bar */}
-      <LegalHeader
-        onOpenCodeManual={() => setIsCodeManualOpen(true)}
-        activeSection={activeSection}
-        onSectionChange={setActiveSection}
-      />
+      {/* Halaman Beranda Utama (Landing / Welcome Page) */}
+      {viewMode === 'landing' && (
+        <LandingPage
+          onEnterWorkspace={handleEnterWorkspace}
+          onOpenGuide={() => setIsGuideOpen(true)}
+        />
+      )}
 
-      {/* Main Container */}
-      <main
-        className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 transition-all duration-200 ${
-          activeSection === 'legal-opinion' || activeSection === 'telaahan-staf'
-            ? 'max-w-[1600px]'
-            : 'max-w-7xl'
-        }`}
-      >
+      {/* Dashboard Workspace dengan Sidebar Kiri Collapsible + Mobile Drawer */}
+      <div className={viewMode === 'workspace' ? 'min-h-screen flex' : 'hidden'}>
+        <DashboardSidebar
+          activeSection={activeSection}
+          onSectionChange={setActiveSection}
+          onBackToHome={() => {
+            setViewMode('landing');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenGuide={() => setIsGuideOpen(true)}
+          onOpenCodeManual={() => setIsCodeManualOpen(true)}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+          isMobileOpen={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        />
+
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Slim Top Workspace Header */}
+          <LegalHeader
+            activeSection={activeSection}
+            onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+          />
+
+          {/* Main Container */}
+          <main
+            className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 transition-all duration-200 ${
+              activeSection === 'legal-opinion' || activeSection === 'telaahan-staf'
+                ? 'max-w-[1600px]'
+                : 'max-w-7xl'
+            }`}
+          >
         <div className={activeSection === 'drafting' ? 'space-y-6' : 'hidden'}>
         {/* Harmonization & Compliance Banner */}
         <div
@@ -439,34 +486,55 @@ export default function App() {
         </div>
 
         <div className={activeSection === 'legal-opinion' ? '' : 'hidden'}>
-          <LegalOpinionWorkspace incomingAttachment={opinionBridge} />
+          <LegalOpinionWorkspace
+            incomingAttachment={opinionBridge}
+            incomingConsultation={consultationBridge}
+          />
         </div>
 
         <div className={activeSection === 'telaahan-staf' ? '' : 'hidden'}>
-          <TelaahanStafWorkspace incomingAttachment={telaahanBridge} />
+          <TelaahanStafWorkspace
+            incomingAttachment={telaahanBridge}
+            incomingConsultation={consultationBridge}
+          />
         </div>
 
         <div className={activeSection === 'pustaka-regulasi' ? '' : 'hidden'}>
           <PustakaRegulasiWorkspace onSendAsReference={handleSendRegulationAsReference} />
         </div>
-      </main>
 
-      {/* Footer */}
-      <footer
-        className={`border-t py-5 text-center text-xs transition-colors duration-200 ${
-          isLight
-            ? 'border-slate-300 bg-slate-100 text-slate-600'
-            : theme === 'amber-crimson'
-            ? 'border-[#3B2836] bg-[#080C14] text-slate-400'
-            : 'border-slate-800/80 bg-slate-950 text-slate-500'
-        }`}
-      >
-        <p>
-          ADHI LEGAL DRAFTING SYSTEM &copy; {new Date().getFullYear()} • Dirancang untuk Penguatan Regulasi Sektor Kesehatan Daerah Indonesia.
-        </p>
-      </footer>
+        <div className={activeSection === 'consultation-room' ? '' : 'hidden'}>
+          <LegalConsultationRoomWorkspace
+            onForwardToModule={handleForwardFromConsultationRoom}
+          />
+        </div>
+          </main>
 
-      {/* Modal Manual Integrasi API (Tugas 2) */}
+          {/* Footer */}
+          <footer
+            className={`border-t py-4 px-4 text-center text-xs transition-colors duration-200 ${
+              isLight
+                ? 'border-slate-300 bg-slate-100 text-slate-600'
+                : theme === 'amber-crimson'
+                ? 'border-[#3B2836] bg-[#080C14] text-slate-400'
+                : 'border-slate-800/80 bg-slate-950 text-slate-500'
+            }`}
+          >
+            <p>
+              ADHI LEXIA &copy; {new Date().getFullYear()} — Adhi Legal Expert &amp; Intelligence
+              Assistant • Dirancang untuk Penguatan Regulasi &amp; Hukum Indonesia.
+            </p>
+          </footer>
+        </div>
+      </div>
+
+      {/* Modal Panduan Penggunaan ADHI LEXIA */}
+      <PanduanPenggunaanModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+      />
+
+      {/* Modal Manual Integrasi API */}
       <CodeManualModal
         isOpen={isCodeManualOpen}
         onClose={() => setIsCodeManualOpen(false)}

@@ -45,6 +45,7 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
   progressStep,
 }) => {
   const { theme, isLight } = useAppTheme();
+  const isLightJudicial = theme === 'light-judicial' || isLight;
   // Dragging states
   const [isDraggingEmpirical, setIsDraggingEmpirical] = useState(false);
 
@@ -340,40 +341,122 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
 
       {/* File Referensi Empiris (PDF / CSV / TXT) */}
       <div className="mb-5">
-        <div className="bg-slate-950/70 border border-emerald-500/30 rounded-xl p-3.5 flex flex-col justify-between">
+        <div
+          id="empirical-reference-card"
+          data-theme-mode={theme}
+          className={`rounded-xl p-3.5 flex flex-col justify-between border transition-colors duration-200 ${
+            isLightJudicial
+              ? 'bg-slate-50 border-slate-300 text-slate-900'
+              : theme === 'amber-crimson'
+              ? 'bg-[#0D121F] border-[#3B2836] text-rose-100'
+              : 'bg-slate-950/70 border-emerald-500/30 text-slate-100'
+          }`}
+        >
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-bold text-emerald-200 flex items-center gap-1.5">
-                <Database className="w-3.5 h-3.5 text-emerald-400" />
+              <label
+                className={`text-xs font-bold flex items-center gap-1.5 ${
+                  isLightJudicial
+                    ? 'text-emerald-800'
+                    : theme === 'amber-crimson'
+                    ? 'text-rose-200'
+                    : 'text-emerald-200'
+                }`}
+              >
+                <Database
+                  className={`w-3.5 h-3.5 ${
+                    isLightJudicial
+                      ? 'text-emerald-700'
+                      : theme === 'amber-crimson'
+                      ? 'text-rose-400'
+                      : 'text-emerald-400'
+                  }`}
+                />
                 File Referensi Empiris (PDF / CSV / TXT):
               </label>
               {referenceFile ? (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-semibold">
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${
+                    isLightJudicial
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                      : theme === 'amber-crimson'
+                      ? 'bg-rose-950/70 text-rose-200 border-rose-500/40'
+                      : 'bg-emerald-950 text-emerald-300 border-emerald-500/40'
+                  }`}
+                >
                   Data Terhubung
                 </span>
               ) : (
-                <span className="text-[10px] text-slate-400">Data Daerah (Opsional)</span>
+                <span className={`text-[10px] ${isLightJudicial ? 'text-slate-600' : 'text-slate-400'}`}>
+                  Data Daerah (Opsional)
+                </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-400 mb-2.5 leading-snug">
+            <p
+              className={`text-[11px] mb-2.5 leading-snug ${
+                isLightJudicial ? 'text-slate-600' : 'text-slate-400'
+              }`}
+            >
               Data prevalensi / APBD / faskes / indikator kesehatan daerah diekstrak otomatis ke Naskah Akademik &amp; Konsiderans.
             </p>
           </div>
 
           {referenceFile ? (
-            <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/40 text-xs">
+            <div
+              className={`p-2.5 rounded-xl border text-xs transition-colors duration-200 ${
+                isLightJudicial
+                  ? 'bg-white border-emerald-300 shadow-xs text-slate-900'
+                  : theme === 'amber-crimson'
+                  ? 'bg-[#151A27] border-rose-500/40'
+                  : 'bg-emerald-950/30 border-emerald-500/40'
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-900/60 border border-emerald-500/40 flex items-center justify-center shrink-0">
-                    <FileCheck className="w-4 h-4 text-emerald-300" />
+                  <div
+                    className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${
+                      isLightJudicial
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : theme === 'amber-crimson'
+                        ? 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+                        : 'bg-emerald-900/60 border-emerald-500/40 text-emerald-300'
+                    }`}
+                  >
+                    <FileCheck className="w-4 h-4" />
                   </div>
                   <div className="truncate">
-                    <p className="font-semibold text-emerald-200 truncate">{referenceFile.name}</p>
-                    <div className="flex items-center gap-1.5 text-[11px] text-emerald-400/80">
+                    <p
+                      className={`font-semibold truncate ${
+                        isLightJudicial
+                          ? 'text-slate-900'
+                          : theme === 'amber-crimson'
+                          ? 'text-rose-100'
+                          : 'text-emerald-200'
+                      }`}
+                    >
+                      {referenceFile.name}
+                    </p>
+                    <div
+                      className={`flex items-center gap-1.5 text-[11px] ${
+                        isLightJudicial
+                          ? 'text-emerald-700'
+                          : theme === 'amber-crimson'
+                          ? 'text-rose-300/80'
+                          : 'text-emerald-400/80'
+                      }`}
+                    >
                       <span>{(referenceFile.size / 1024).toFixed(1)} KB</span>
                       <span>•</span>
                       <span className="flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                        <CheckCircle2
+                          className={`w-3 h-3 ${
+                            isLightJudicial
+                              ? 'text-emerald-600'
+                              : theme === 'amber-crimson'
+                              ? 'text-rose-400'
+                              : 'text-emerald-400'
+                          }`}
+                        />
                         {referenceFile.downloadUrl ? 'Tautan Siap / Terunggah' : 'Buffer Siap Ekstraksi'}
                       </span>
                     </div>
@@ -382,7 +465,11 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
                 <button
                   type="button"
                   onClick={handleClearEmpiricalFile}
-                  className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isLightJudicial
+                      ? 'text-slate-500 hover:text-red-600 hover:bg-red-50'
+                      : 'text-slate-400 hover:text-red-400 hover:bg-red-950/40'
+                  }`}
                   title="Hapus file referensi empiris"
                 >
                   <X className="w-4 h-4" />
@@ -408,7 +495,15 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
               onClick={() => empiricalFileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-xl p-3.5 text-center cursor-pointer transition-colors ${
                 isDraggingEmpirical
-                  ? 'border-emerald-400 bg-emerald-950/20 text-emerald-200'
+                  ? isLightJudicial
+                    ? 'border-emerald-500 bg-emerald-50/70 text-emerald-800'
+                    : theme === 'amber-crimson'
+                    ? 'border-rose-400 bg-rose-950/30 text-rose-200'
+                    : 'border-emerald-400 bg-emerald-950/20 text-emerald-200'
+                  : isLightJudicial
+                  ? 'border-slate-300 hover:border-emerald-500 bg-white hover:bg-slate-100/70 text-slate-600'
+                  : theme === 'amber-crimson'
+                  ? 'border-[#3B2836] hover:border-rose-500/50 bg-[#121624] text-slate-400'
                   : 'border-slate-700/80 hover:border-emerald-500/50 bg-slate-900/50 text-slate-400'
               }`}
             >
@@ -423,24 +518,58 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
                 className="hidden"
               />
               <div className="flex flex-col items-center justify-center gap-1">
-                <UploadCloud className="w-5 h-5 text-emerald-400" />
+                <UploadCloud
+                  className={`w-5 h-5 ${
+                    isLightJudicial
+                      ? 'text-emerald-600'
+                      : theme === 'amber-crimson'
+                      ? 'text-rose-400'
+                      : 'text-emerald-400'
+                  }`}
+                />
                 <div className="text-xs">
-                  <span className="font-semibold text-emerald-200">Upload File Referensi Empiris</span>
+                  <span
+                    className={`font-semibold ${
+                      isLightJudicial
+                        ? 'text-slate-800'
+                        : theme === 'amber-crimson'
+                        ? 'text-rose-200'
+                        : 'text-emerald-200'
+                    }`}
+                  >
+                    Upload File Referensi Empiris
+                  </span>
                 </div>
-                <p className="text-[10px] text-slate-500">Mendukung PDF dinkes, CSV puskesmas, atau ringkasan TXT</p>
+                <p className={`text-[10px] ${isLightJudicial ? 'text-slate-600' : 'text-slate-400'}`}>
+                  Mendukung PDF dinkes, CSV puskesmas, atau ringkasan TXT
+                </p>
               </div>
             </div>
           )}
 
           {empiricalProgress !== null && (
             <div className="mt-2">
-              <div className="flex justify-between text-[11px] text-emerald-300 mb-1">
+              <div
+                className={`flex justify-between text-[11px] mb-1 ${
+                  isLightJudicial
+                    ? 'text-emerald-700'
+                    : theme === 'amber-crimson'
+                    ? 'text-rose-300'
+                    : 'text-emerald-300'
+                }`}
+              >
                 <span>Mengunggah Data Empiris ke Storage...</span>
                 <span>{empiricalProgress}%</span>
               </div>
-              <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className={`w-full h-1.5 rounded-full overflow-hidden ${
+                  isLightJudicial ? 'bg-slate-200' : theme === 'amber-crimson' ? 'bg-[#1B2234]' : 'bg-slate-800'
+                }`}
+              >
                 <div
-                  className="h-full bg-emerald-500 transition-all duration-200"
+                  className={`h-full transition-all duration-200 ${
+                    theme === 'amber-crimson' ? 'bg-rose-500' : 'bg-emerald-500'
+                  }`}
                   style={{ width: `${empiricalProgress}%` }}
                 />
               </div>
@@ -493,7 +622,11 @@ export const PromptDraftingBox: React.FC<PromptDraftingBoxProps> = ({
                 <strong
                   className={
                     referenceFile
-                      ? 'text-emerald-600 dark:text-emerald-300'
+                      ? isLight
+                        ? 'text-emerald-700'
+                        : theme === 'amber-crimson'
+                        ? 'text-rose-300'
+                        : 'text-emerald-300'
                       : isLight
                       ? 'text-slate-700'
                       : 'text-slate-300'
