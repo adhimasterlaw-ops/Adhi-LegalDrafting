@@ -431,11 +431,129 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </p>
             </div>
 
-            <img
-              src="/assets/aistudio/justitia-logo_69cc03bb.png"
-              alt="Logo Justitia ADHI LEXIA"
-              className="w-24 h-24 sm:w-36 sm:h-36 md:w-44 md:h-44 shrink-0 object-contain select-none justitia-float-hover cursor-pointer drop-shadow-[0_12px_26px_rgba(2,18,13,0.65)]"
-            />
+            <svg
+              viewBox="0 0 120 120"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              role="img"
+              aria-label="Emblem Timbangan Keadilan ADHI LEXIA"
+              className="w-[176px] h-[176px] sm:w-[208px] sm:h-[208px] md:w-[220px] md:h-[220px] shrink-0 select-none justitia-float-hover cursor-pointer drop-shadow-[0_10px_22px_rgba(212,175,55,0.28)]"
+            >
+              <defs>
+                <linearGradient id="hero-justitia-gold" x1="18" y1="12" x2="102" y2="108" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#FEF08A" />
+                  <stop offset="38%" stopColor="#D4AF37" />
+                  <stop offset="72%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#B45309" />
+                </linearGradient>
+                <linearGradient id="hero-justitia-gold-soft" x1="60" y1="10" x2="60" y2="110" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#D4AF37" stopOpacity="0.35" />
+                </linearGradient>
+                <radialGradient id="hero-justitia-glow" cx="50%" cy="46%" r="50%">
+                  <stop offset="0%" stopColor="#D4AF37" stopOpacity="0.22" />
+                  <stop offset="70%" stopColor="#D4AF37" stopOpacity="0.06" />
+                  <stop offset="100%" stopColor="#D4AF37" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              {/* Soft ambient halo */}
+              <circle cx="60" cy="58" r="54" fill="url(#hero-justitia-glow)" />
+
+              {/* Outer fine judicial ring */}
+              <circle
+                cx="60"
+                cy="60"
+                r="51"
+                stroke="url(#hero-justitia-gold-soft)"
+                strokeWidth="1.25"
+                strokeDasharray="3 3"
+                opacity="0.7"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="46"
+                stroke="url(#hero-justitia-gold)"
+                strokeWidth="1.8"
+                opacity="0.88"
+              />
+
+              {/* Subtle laurel leaf accents left & right */}
+              <g stroke="url(#hero-justitia-gold)" strokeWidth="1.4" strokeLinecap="round" opacity="0.72">
+                <path d="M24 72C19 63 19 52 24 43" />
+                <path d="M20.5 64C23.5 62.5 25.5 60 26.5 57.5" />
+                <path d="M20.5 54C23.5 53 25.5 51 27 48.5" />
+                <path d="M25 71C28 70 30 68.5 31.5 66.5" />
+
+                <path d="M96 72C101 63 101 52 96 43" />
+                <path d="M99.5 64C96.5 62.5 94.5 60 93.5 57.5" />
+                <path d="M99.5 54C96.5 53 94.5 51 93 48.5" />
+                <path d="M95 71C92 70 90 68.5 88.5 66.5" />
+              </g>
+
+              {/* Classical fluted column / pillar stem */}
+              <rect x="55.5" y="30" width="9" height="53" rx="1.8" fill="url(#hero-justitia-gold)" />
+              <path
+                d="M58 32V81M62 32V81"
+                stroke="#451A03"
+                strokeOpacity="0.28"
+                strokeWidth="0.9"
+                strokeLinecap="round"
+              />
+
+              {/* Pillar capital (Ionic crest) */}
+              <rect x="51" y="29" width="18" height="4.2" rx="2" fill="url(#hero-justitia-gold)" />
+              <circle cx="60" cy="22.5" r="4.2" fill="url(#hero-justitia-gold)" stroke="#FEF08A" strokeWidth="1.2" />
+              <path d="M60 14.5L61.6 18.4L60 17.5L58.4 18.4L60 14.5Z" fill="#FEF08A" />
+
+              {/* Stepped pedestal base */}
+              <rect x="46" y="82.5" width="28" height="4.2" rx="1.6" fill="url(#hero-justitia-gold)" />
+              <rect x="38.5" y="88" width="43" height="5" rx="2" fill="url(#hero-justitia-gold)" />
+              <rect x="33" y="94" width="54" height="3.2" rx="1.6" fill="#D4AF37" opacity="0.82" />
+
+              {/* Balanced crossbar beam */}
+              <path
+                d="M27.5 40.5C38 35.2 49 34 60 34C71 34 82 35.2 92.5 40.5"
+                stroke="url(#hero-justitia-gold)"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+              <circle cx="29" cy="40.5" r="2.6" fill="#FEF08A" />
+              <circle cx="91" cy="40.5" r="2.6" fill="#FEF08A" />
+
+              {/* Left scale chains & bowl */}
+              <path
+                d="M29 41L19.5 60.5M29 41L38.5 60.5M29 42V60.5"
+                stroke="#FDE68A"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+              />
+              <path
+                d="M17.5 60.5H40.5C40.5 66.8 35.3 71.5 29 71.5C22.7 71.5 17.5 66.8 17.5 60.5Z"
+                fill="url(#hero-justitia-gold)"
+                stroke="#FEF08A"
+                strokeWidth="1"
+              />
+
+              {/* Right scale chains & bowl */}
+              <path
+                d="M91 41L81.5 60.5M91 41L100.5 60.5M91 42V60.5"
+                stroke="#FDE68A"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+              />
+              <path
+                d="M79.5 60.5H102.5C102.5 66.8 97.3 71.5 91 71.5C84.7 71.5 79.5 66.8 79.5 60.5Z"
+                fill="url(#hero-justitia-gold)"
+                stroke="#FEF08A"
+                strokeWidth="1"
+              />
+
+              {/* Central medallion diamond on pillar */}
+              <circle cx="60" cy="54" r="5.5" fill="#06281E" stroke="#FDE68A" strokeWidth="1.5" />
+              <path d="M60 50.2L63.8 54L60 57.8L56.2 54L60 50.2Z" fill="#F59E0B" />
+            </svg>
           </div>
 
           <p className="text-sm sm:text-base leading-relaxed max-w-2xl mx-auto text-[#CBD5E1]">
