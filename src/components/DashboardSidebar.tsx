@@ -8,6 +8,9 @@ import {
   Code2,
   Palette,
   Info,
+  ShieldCheck,
+  ChevronDown,
+  ChevronRight,
   X,
 } from 'lucide-react';
 import { useAppTheme, AppTheme } from '../context/ThemeContext';
@@ -48,12 +51,35 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const [hoveredId, setHoveredId] = useState<AppNavSection | null>(null);
   const [pinnedId, setPinnedId] = useState<AppNavSection | null>(null);
   const [isTooltipRevealed, setIsTooltipRevealed] = useState(false);
+  const [isServerApiReady, setIsServerApiReady] = useState<boolean>(() =>
+    Boolean(import.meta.env.VITE_GEMINI_API_KEY)
+  );
+  const [isAdvancedApiOpen, setIsAdvancedApiOpen] = useState<boolean>(false);
   const [tooltipCoords, setTooltipCoords] = useState<{
     top: number;
     left: number;
     width: number;
     side: 'right' | 'bottom';
   } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        const serverReady = Boolean(data.apiConfigured);
+        const clientReady = Boolean(import.meta.env.VITE_GEMINI_API_KEY);
+        setIsServerApiReady(serverReady || clientReady);
+      })
+      .catch(() => {
+        if (!active) return;
+        setIsServerApiReady(Boolean(import.meta.env.VITE_GEMINI_API_KEY));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const visibleId = pinnedId ?? hoveredId;
   const visibleModule: NavigationModuleItem | null = visibleId
@@ -532,27 +558,114 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           {!collapsed && <span className="truncate">Panduan Penggunaan</span>}
         </button>
 
-        {/* Quick Action: Manual Integrasi API */}
-        <button
-          type="button"
-          onClick={() => {
-            onOpenCodeManual();
-            if (mobileMode) onCloseMobile();
-          }}
-          title="Manual Integrasi API Express & Gemini SDK"
-          className={`w-full flex items-center ${
-            collapsed ? 'justify-center px-2' : 'justify-start px-3'
-          } gap-2 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-            isLight
-              ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-              : theme === 'amber-crimson'
-              ? 'bg-rose-950/40 hover:bg-rose-900/60 text-rose-200 border-rose-700/40'
-              : 'bg-indigo-950/60 hover:bg-indigo-900/70 text-indigo-200 border-indigo-700/40'
-          }`}
-        >
-          <Code2 className="w-3.5 h-3.5 shrink-0" />
-          {!collapsed && <span className="truncate">Manual Integrasi API</span>}
-        </button>
+        {/* Status Koneksi API Server (Netral) + Pengaturan Lanjutan Terlipat */}
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenCodeManual();
+              if (mobileMode) onCloseMobile();
+            }}
+            title={
+              isServerApiReady
+                ? 'API Terhubung (Server) — Pengaturan Lanjutan'
+                : 'Manual Integrasi API (Pengaturan Lanjutan)'
+            }
+            className={`w-full flex items-center justify-center p-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+              isLight
+                ? 'bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 border-slate-200'
+                : theme === 'amber-crimson'
+                ? 'bg-[#151A27] hover:bg-[#1E2435] text-slate-400 border-[#2D2230]'
+                : 'bg-slate-900/70 hover:bg-slate-800/80 text-slate-400 border-slate-800'
+            }`}
+          >
+            <ShieldCheck
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isServerApiReady
+                  ? isLight
+                    ? 'text-emerald-700'
+                    : 'text-emerald-400/80'
+                  : ''
+              }`}
+            />
+          </button>
+        ) : (
+          <div className="space-y-1.5">
+            {isServerApiReady ? (
+              <div
+                className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border text-[13px] ${
+                  isLight
+                    ? 'bg-slate-100/80 text-slate-700 border-slate-200'
+                    : theme === 'amber-crimson'
+                    ? 'bg-[#151A27]/80 text-slate-300 border-[#2D2230]'
+                    : 'bg-slate-900/60 text-slate-300 border-slate-800'
+                }`}
+                title="Kunci API telah dikonfigurasi secara aman di sisi server"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <ShieldCheck
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isLight ? 'text-emerald-700' : 'text-emerald-400/85'
+                    }`}
+                  />
+                  <span className="truncate font-medium">API Terhubung (Server)</span>
+                </span>
+              </div>
+            ) : (
+              <div
+                className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg border text-[13px] ${
+                  isLight
+                    ? 'bg-slate-100/80 text-slate-600 border-slate-200'
+                    : theme === 'amber-crimson'
+                    ? 'bg-[#151A27]/80 text-slate-400 border-[#2D2230]'
+                    : 'bg-slate-900/60 text-slate-400 border-slate-800'
+                }`}
+              >
+                <Code2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Koneksi API Server</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsAdvancedApiOpen((prev) => !prev)}
+              aria-expanded={isAdvancedApiOpen}
+              className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[12px] transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+              }`}
+            >
+              <span>Pengaturan Lanjutan (Opsional)</span>
+              {isAdvancedApiOpen ? (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
+
+            {isAdvancedApiOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenCodeManual();
+                  if (mobileMode) onCloseMobile();
+                }}
+                title="Manual Integrasi API (Override Key)"
+                className={`w-full flex items-center justify-start px-3 py-2 gap-2 rounded-lg border text-[13px] font-medium transition-colors cursor-pointer ${
+                  isLight
+                    ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                    : theme === 'amber-crimson'
+                    ? 'bg-[#151A27] hover:bg-[#1E2435] text-slate-300 border-[#3B2836]'
+                    : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'
+                }`}
+              >
+                <Code2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Manual Integrasi API (Override Key)</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

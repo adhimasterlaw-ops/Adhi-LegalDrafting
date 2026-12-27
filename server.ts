@@ -5240,6 +5240,7 @@ app.get('/api/health', (req: Request, res: Response) => {
     status: 'ok',
     system: 'ADHI LEXIA',
     model: 'gemini-3.5-flash-lite',
+    apiConfigured: Boolean(apiKey && apiKey.trim().length > 0),
     uptime: process.uptime(),
   });
 });
